@@ -1,0 +1,543 @@
+import { useMemo, useState } from 'react';
+import {
+  Check,
+  Heart,
+  LayoutGrid,
+  List as ListIcon,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import {
+  LIST_STATUS_LABELS,
+  MEDIA_TYPE_META,
+  RELEASE_STATUS_LABELS,
+  type ListStatus,
+  type MediaEntry,
+  type MediaType,
+  type ReleaseStatus,
+  type UserListItem,
+} from '../types.ts';
+import { MediaCover } from './MediaCover.tsx';
+
+interface BrowseViewProps {
+  media: MediaEntry[];
+  userList: Record<string, UserListItem>;
+  searchRef: React.RefObject<HTMLInputElement | null>;
+  onSelectEntry: (id: string) => void;
+  onQuickListUpdate: (mediaId: string, status: ListStatus) => void;
+  onOpenImport: () => void;
+  onOpenCreate: () => void;
+}
+
+type SortKey = 'trending' | 'score' | 'newest' | 'title';
+type ViewMode = 'grid' | 'table';
+
+const MEDIUM_TABS: Array<{ id: MediaType | 'all'; label: string }> = [
+  { id: 'all', label: 'All Media' },
+  { id: 'anime', label: 'Anime' },
+  { id: 'manga', label: 'Manga' },
+  { id: 'game', label: 'Games' },
+  { id: 'film', label: 'Films' },
+  { id: 'series', label: 'Series' },
+  { id: 'book', label: 'Books' },
+];
+
+export function BrowseView({
+  media,
+  userList,
+  searchRef,
+  onSelectEntry,
+  onQuickListUpdate,
+  onOpenImport,
+  onOpenCreate,
+}: BrowseViewProps) {
+  const [medium, setMedium] = useState<MediaType | 'all'>('all');
+  const [query, setQuery] = useState('');
+  const [genre, setGenre] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<ReleaseStatus | 'all'>('all');
+  const [yearFilter, setYearFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<SortKey>('trending');
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  const [openQuickMenuId, setOpenQuickMenuId] = useState<string | null>(null);
+
+  const availableGenres = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of media) {
+      if (medium === 'all' || item.type === medium) {
+        for (const g of item.genres) set.add(g);
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [media, medium]);
+
+  const availableYears = useMemo(() => {
+    const set = new Set<number>();
+    for (const item of media) {
+      if (item.year && (medium === 'all' || item.type === medium)) {
+        set.add(item.year);
+      }
+    }
+    return Array.from(set).sort((a, b) => b - a);
+  }, [media, medium]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = media.filter((item) => {
+      if (medium !== 'all' && item.type !== medium) return false;
+      if (genre !== 'all' && !item.genres.includes(genre)) return false;
+      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (yearFilter !== 'all' && String(item.year ?? '') !== yearFilter) return false;
+      if (q) {
+        const hay = `${item.title} ${item.nativeTitle || ''} ${item.creator} ${item.genres.join(' ')} ${item.tags.join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'score') return b.meanScore - a.meanScore;
+      if (sortBy === 'newest') return (b.year ?? 0) - (a.year ?? 0) || b.createdAt.localeCompare(a.createdAt);
+      if (sortBy === 'title') return a.title.localeCompare(b.title);
+      return b.popularity - a.popularity || b.meanScore - a.meanScore;
+    });
+  }, [media, medium, genre, statusFilter, yearFilter, query, sortBy]);
+
+  const hasActiveFilters =
+    medium !== 'all' || genre !== 'all' || statusFilter !== 'all' || yearFilter !== 'all' || query.trim() !== '';
+
+  const resetFilters = () => {
+    setMedium('all');
+    setQuery('');
+    setGenre('all');
+    setStatusFilter('all');
+    setYearFilter('all');
+  };
+
+  const spotlight = filtered[0] ?? media[0];
+  const trackedCount = Object.keys(userList).length;
+  const customCount = media.filter((m) => m.isCustom).length;
+
+  return (
+    <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6">
+      {/* Compact Catalog Summary Header */}
+      <section className="mb-6 flex flex-col gap-4 border-b border-[#1E2B3A] pb-6 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[#EDF1F5] sm:text-3xl text-balance">
+            Multipurpose Media Database
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-[#8BA0B2]">
+            Index anime, manga, games, films, series, and books in your own persistent catalog—or pull live records via API search and URL scraping.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-6 text-xs text-[#8BA0B2]">
+          <div>
+            <span className="font-mono text-base font-semibold text-[#EDF1F5] tabular-nums">{media.length}</span>
+            <span className="ml-1.5">Catalog Entries</span>
+          </div>
+          <span aria-hidden="true" className="text-[#27384B]">/</span>
+          <div>
+            <span className="font-mono text-base font-semibold text-[#EDF1F5] tabular-nums">{trackedCount}</span>
+            <span className="ml-1.5">On Your List</span>
+          </div>
+          <span aria-hidden="true" className="text-[#27384B]">/</span>
+          <div>
+            <span className="font-mono text-base font-semibold text-[#3DB4F2] tabular-nums">{customCount}</span>
+            <span className="ml-1.5">Added or Imported</span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenImport}
+            className="rounded-md border border-[#27384B] bg-[#151F2E] px-3 py-1.5 text-xs font-medium text-[#EDF1F5] hover:border-[#3DB4F2] hover:text-[#3DB4F2] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Import via API / URL
+          </button>
+        </div>
+      </section>
+
+      {/* Medium Switcher */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <div
+          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-1"
+          role="tablist"
+          aria-label="Filter by media type"
+        >
+          {MEDIUM_TABS.map((tab) => {
+            const active = medium === tab.id;
+            const count = tab.id === 'all' ? media.length : media.filter((m) => m.type === tab.id).length;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setMedium(tab.id);
+                  setGenre('all');
+                }}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active
+                    ? 'bg-[#3DB4F2] text-[#08121C] font-semibold'
+                    : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+                }`}
+              >
+                {tab.label}
+                <span className={`ml-1.5 font-mono text-[11px] tabular-nums ${active ? 'text-[#08121C]/80' : 'text-[#63788B]'}`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-md border border-[#1E2B3A] bg-[#151F2E] p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              aria-label="Cover grid view"
+              className={`rounded p-1.5 transition-colors cursor-pointer ${
+                viewMode === 'grid' ? 'bg-[#223247] text-[#3DB4F2]' : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+              }`}
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              aria-label="Compact table view"
+              className={`rounded p-1.5 transition-colors cursor-pointer ${
+                viewMode === 'table' ? 'bg-[#223247] text-[#3DB4F2]' : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+              }`}
+            >
+              <ListIcon className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* AniList-style Filter Bar */}
+      <div className="mb-6 grid grid-cols-1 gap-3 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-3.5 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="relative lg:col-span-4">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6E859B]" />
+          <input
+            ref={searchRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search title, studio, author, genre, or tag (press /)"
+            className="w-full rounded-md border border-[#243447] bg-[#0B1622] py-2 pl-9 pr-8 text-sm text-[#EDF1F5] placeholder-[#647A90] focus:border-[#3DB4F2] focus:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E859B] hover:text-[#EDF1F5] cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="lg:col-span-2">
+          <select
+            aria-label="Filter by genre"
+            value={genre}
+            onChange={(e) => setGenre(e.target.value)}
+            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+          >
+            <option value="all">All Genres</option>
+            {availableGenres.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="lg:col-span-2">
+          <select
+            aria-label="Filter by release year"
+            value={yearFilter}
+            onChange={(e) => setYearFilter(e.target.value)}
+            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+          >
+            <option value="all">All Years</option>
+            {availableYears.map((y) => (
+              <option key={y} value={String(y)}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="lg:col-span-2">
+          <select
+            aria-label="Filter by release status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as ReleaseStatus | 'all')}
+            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+          >
+            <option value="all">Any Status</option>
+            {Object.entries(RELEASE_STATUS_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2 lg:col-span-2">
+          <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#6E859B]" />
+          <select
+            aria-label="Sort entries"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortKey)}
+            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+          >
+            <option value="trending">Popular</option>
+            <option value="score">Highest Rated</option>
+            <option value="newest">Newest Year</option>
+            <option value="title">Title A–Z</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Results Strip */}
+      <div className="mb-4 flex items-center justify-between text-xs text-[#8BA0B2]">
+        <span>
+          Showing <strong className="font-mono text-[#EDF1F5] tabular-nums">{filtered.length}</strong> entries
+          {spotlight && !hasActiveFilters ? ` · Highlighting ${spotlight.title}` : ''}
+        </span>
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="font-medium text-[#3DB4F2] hover:underline cursor-pointer"
+          >
+            Reset all filters
+          </button>
+        )}
+      </div>
+
+      {/* Empty State */}
+      {filtered.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-lg border border-[#1E2B3A] bg-[#151F2E] px-6 py-16 text-center">
+          <p className="font-display text-lg font-semibold text-[#EDF1F5]">No matching entries in your database</p>
+          <p className="mt-1.5 max-w-md text-sm text-[#8BA0B2]">
+            Adjust your filters or pull this title directly from external APIs, scrape its webpage, or create a custom entry.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="rounded-md border border-[#283B50] px-4 py-2 text-xs font-medium text-[#EDF1F5] hover:border-[#3DB4F2] cursor-pointer"
+            >
+              Clear Filters
+            </button>
+            <button
+              type="button"
+              onClick={onOpenImport}
+              className="rounded-md bg-[#3DB4F2] px-4 py-2 text-xs font-semibold text-[#08121C] hover:bg-[#5AC2F6] cursor-pointer"
+            >
+              Search External APIs
+            </button>
+            <button
+              type="button"
+              onClick={onOpenCreate}
+              className="rounded-md border border-[#283B50] px-4 py-2 text-xs font-medium text-[#EDF1F5] hover:border-[#3DB4F2] cursor-pointer"
+            >
+              Add Custom Entry
+            </button>
+          </div>
+        </div>
+      ) : viewMode === 'grid' ? (
+        /* Signature AniList Cover Grid */
+        <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {filtered.map((entry) => {
+            const listItem = userList[entry.id];
+            const meta = MEDIA_TYPE_META[entry.type];
+            const quickOpen = openQuickMenuId === entry.id;
+            return (
+              <article key={entry.id} className="group relative flex flex-col">
+                <div className="relative aspect-[3/4] w-full overflow-hidden rounded-md border border-[#1E2B3A] bg-[#151F2E]">
+                  <button
+                    type="button"
+                    onClick={() => onSelectEntry(entry.id)}
+                    className="block h-full w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#3DB4F2]"
+                  >
+                    <MediaCover
+                      entry={entry}
+                      className="transition-transform duration-200 ease-out group-hover:scale-[1.03]"
+                    />
+                    {/* Subtle bottom contrast scrim only on hover/for score */}
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#08101A]/90 via-[#08101A]/35 to-transparent" />
+                  </button>
+
+                  {/* Top-left subtle list indicator if tracked */}
+                  {listItem && (
+                    <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded bg-[#08101A]/85 px-2 py-0.5 text-[11px] font-medium text-[#EDF1F5] backdrop-blur-sm">
+                      {listItem.favorite && <Heart className="h-3 w-3 fill-[#E85D75] text-[#E85D75]" />}
+                      <span>{LIST_STATUS_LABELS[listItem.status]}</span>
+                    </div>
+                  )}
+
+                  {/* Bottom-left score */}
+                  <div className="pointer-events-none absolute bottom-2 left-2.5 font-mono text-xs font-semibold text-[#EDF1F5] tabular-nums">
+                    {entry.meanScore}%
+                  </div>
+
+                  {/* Quick-Add Status Button */}
+                  <div className="absolute bottom-2 right-2">
+                    <button
+                      type="button"
+                      aria-label={`Quick track ${entry.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenQuickMenuId(quickOpen ? null : entry.id);
+                      }}
+                      className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                        listItem
+                          ? 'bg-[#3DB4F2] text-[#08121C]'
+                          : 'bg-[#08101A]/85 text-[#EDF1F5] opacity-90 hover:bg-[#3DB4F2] hover:text-[#08121C]'
+                      }`}
+                    >
+                      {listItem ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                    </button>
+
+                    {quickOpen && (
+                      <div
+                        className="absolute bottom-9 right-0 z-30 w-40 rounded-md border border-[#243447] bg-[#151F2E] py-1 shadow-xl"
+                        onMouseLeave={() => setOpenQuickMenuId(null)}
+                      >
+                        {(Object.keys(LIST_STATUS_LABELS) as ListStatus[]).map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onQuickListUpdate(entry.id, st);
+                              setOpenQuickMenuId(null);
+                            }}
+                            className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-xs hover:bg-[#1E2B3A] cursor-pointer ${
+                              listItem?.status === st ? 'text-[#3DB4F2] font-semibold' : 'text-[#EDF1F5]'
+                            }`}
+                          >
+                            <span>{st === 'CURRENT' ? meta.currentVerb : LIST_STATUS_LABELS[st]}</span>
+                            {listItem?.status === st && <Check className="h-3 w-3" />}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Clean Unboxed Title + Typographic Metadata */}
+                <button
+                  type="button"
+                  onClick={() => onSelectEntry(entry.id)}
+                  className="mt-2.5 text-left cursor-pointer"
+                >
+                  <h2 className="text-sm font-semibold leading-snug text-[#EDF1F5] group-hover:text-[#3DB4F2] transition-colors line-clamp-2">
+                    {entry.title}
+                  </h2>
+                  <p className="mt-1 text-xs text-[#8BA0B2] truncate">
+                    <span>{meta.label}</span>
+                    <span aria-hidden="true"> · </span>
+                    <span className="font-mono tabular-nums">{entry.year ?? 'TBA'}</span>
+                    {entry.unitsTotal ? (
+                      <>
+                        <span aria-hidden="true"> · </span>
+                        <span className="font-mono tabular-nums">
+                          {entry.unitsTotal} {entry.unitLabel.toLowerCase()}
+                        </span>
+                      </>
+                    ) : null}
+                  </p>
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        /* Compact High-Density Table View */
+        <div className="overflow-x-auto rounded-lg border border-[#1E2B3A] bg-[#151F2E]">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#1E2B3A] text-xs font-medium text-[#8BA0B2]">
+                <th className="px-4 py-3">Title</th>
+                <th className="px-4 py-3">Medium</th>
+                <th className="px-4 py-3">Creator / Studio</th>
+                <th className="px-4 py-3">Genres</th>
+                <th className="px-4 py-3 text-right">Year</th>
+                <th className="px-4 py-3 text-right">Score</th>
+                <th className="px-4 py-3 text-right">My Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#1C2836]">
+              {filtered.map((entry) => {
+                const listItem = userList[entry.id];
+                const meta = MEDIA_TYPE_META[entry.type];
+                return (
+                  <tr
+                    key={entry.id}
+                    onClick={() => onSelectEntry(entry.id)}
+                    className="hover:bg-[#1A2738] transition-colors cursor-pointer"
+                  >
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-3">
+                        <div className="h-11 w-8 shrink-0 overflow-hidden rounded border border-[#243447]">
+                          <MediaCover entry={entry} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-medium text-[#EDF1F5] truncate">{entry.title}</p>
+                          <p className="text-xs text-[#7D93A8] truncate">{entry.format}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-[#B7C6D4] whitespace-nowrap">{meta.label}</td>
+                    <td className="px-4 py-2.5 text-xs text-[#8BA0B2] max-w-[180px] truncate">{entry.creator}</td>
+                    <td className="px-4 py-2.5 text-xs text-[#8BA0B2] max-w-[200px] truncate">
+                      {entry.genres.slice(0, 3).join(' · ')}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono text-xs text-[#8BA0B2] tabular-nums">
+                      {entry.year ?? '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono text-xs font-semibold text-[#3DB4F2] tabular-nums">
+                      {entry.meanScore}%
+                    </td>
+                    <td
+                      className="px-4 py-2.5 text-right"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <select
+                        aria-label={`Set list status for ${entry.title}`}
+                        value={listItem?.status ?? ''}
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            onQuickListUpdate(entry.id, e.target.value as ListStatus);
+                          }
+                        }}
+                        className="rounded border border-[#243447] bg-[#0B1622] px-2 py-1 text-xs text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+                      >
+                        <option value="">+ Add</option>
+                        {(Object.keys(LIST_STATUS_LABELS) as ListStatus[]).map((st) => (
+                          <option key={st} value={st}>
+                            {st === 'CURRENT' ? meta.currentVerb : LIST_STATUS_LABELS[st]}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

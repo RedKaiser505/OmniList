@@ -1,0 +1,93 @@
+import { Plus } from 'lucide-react';
+
+export type NavTab = 'browse' | 'mylist' | 'import' | 'stats' | 'activity';
+
+interface TopBarProps {
+  activeTab: NavTab;
+  onNavigate: (tab: NavTab) => void;
+  onOpenCreate: () => void;
+}
+
+const NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
+  { id: 'browse', label: 'Browse' },
+  { id: 'mylist', label: 'My List' },
+  { id: 'import', label: 'Import & Scrape' },
+  { id: 'stats', label: 'Stats' },
+  { id: 'activity', label: 'Activity' },
+];
+
+export function TopBar({ activeTab, onNavigate, onOpenCreate }: TopBarProps) {
+  return (
+    <header className="sticky top-0 z-40 border-b border-[#1E2B3A] bg-[#0B1622]/95 backdrop-blur-md">
+      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-8 px-4 py-3.5 sm:px-6">
+        {/* Zone 1: Single-line brand wordmark */}
+        <button
+          type="button"
+          onClick={() => onNavigate('browse')}
+          className="font-display text-xl font-bold tracking-tight text-[#EDF1F5] whitespace-nowrap shrink-0 hover:text-[#3DB4F2] transition-colors cursor-pointer"
+        >
+          OmniList
+        </button>
+
+        {/* Zone 2: Concise single-line text navigation links */}
+        <nav className="hidden md:flex items-center gap-7" aria-label="Primary navigation">
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                className={`relative py-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isActive ? 'text-[#EDF1F5]' : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+                }`}
+              >
+                {item.label}
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 -bottom-[15px] h-[2px] bg-[#3DB4F2]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: Single primary action */}
+        <div className="flex items-center shrink-0">
+          <button
+            type="button"
+            onClick={onOpenCreate}
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#3DB4F2] px-4 py-2 text-xs font-semibold text-[#08121C] hover:bg-[#5AC2F6] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Add Entry</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Compact mobile nav strip under 768px */}
+      <nav
+        className="flex md:hidden items-center gap-4 overflow-x-auto border-t border-[#1A2634] px-4 py-2"
+        aria-label="Mobile navigation"
+      >
+        {NAV_ITEMS.map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onNavigate(item.id)}
+              className={`text-xs font-medium whitespace-nowrap shrink-0 py-1 ${
+                isActive ? 'text-[#3DB4F2]' : 'text-[#8BA0B2]'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </nav>
+    </header>
+  );
+}

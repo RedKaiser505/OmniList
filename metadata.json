@@ -1,0 +1,6 @@
+{
+  "name": "OmniList",
+  "description": "A multipurpose AniList-inspired media database and personal tracker with a self-hosted persistent catalog, live API importers, and URL metadata scraping.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

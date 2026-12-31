@@ -1,0 +1,288 @@
+import { useState } from 'react';
+import { Loader2, X } from 'lucide-react';
+import {
+  MEDIA_TYPE_META,
+  RELEASE_STATUS_LABELS,
+  type MediaDraft,
+  type MediaType,
+  type ReleaseStatus,
+} from '../types.ts';
+
+interface EntryEditorModalProps {
+  initialDraft: MediaDraft;
+  isEditing: boolean;
+  onClose: () => void;
+  onSubmit: (draft: MediaDraft) => Promise<void>;
+}
+
+export function EntryEditorModal({
+  initialDraft,
+  isEditing,
+  onClose,
+  onSubmit,
+}: EntryEditorModalProps) {
+  const [draft, setDraft] = useState<MediaDraft>(initialDraft);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleTypeChange = (nextType: MediaType) => {
+    const prevMeta = MEDIA_TYPE_META[draft.type];
+    const nextMeta = MEDIA_TYPE_META[nextType];
+    setDraft((prev) => ({
+      ...prev,
+      type: nextType,
+      unitLabel: prev.unitLabel === prevMeta.defaultUnit ? nextMeta.defaultUnit : prev.unitLabel,
+      format: prev.format === prevMeta.defaultFormat ? nextMeta.defaultFormat : prev.format,
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draft.title.trim()) {
+      setError('Please enter a title.');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      await onSubmit(draft);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save entry.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEditing ? 'Edit Database Entry' : 'Add Database Entry'}
+    >
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-[#243447] bg-[#151F2E] shadow-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#1E2B3A] bg-[#151F2E] px-6 py-4">
+          <h2 className="font-display text-lg font-bold text-[#EDF1F5]">
+            {isEditing ? 'Edit Database Entry' : 'Add Entry to Database'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="rounded p-1 text-[#8BA0B2] hover:bg-[#1E2B3A] hover:text-[#EDF1F5] cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-6">
+          {error && (
+            <div className="rounded border border-[#E85D75]/40 bg-[#E85D75]/10 px-3 py-2 text-xs text-[#F4A6B4]">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Title *</label>
+              <input
+                type="text"
+                required
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                placeholder="e.g. Cowboy Bebop"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Native / Alt Title</label>
+              <input
+                type="text"
+                value={draft.nativeTitle}
+                onChange={(e) => setDraft({ ...draft, nativeTitle: e.target.value })}
+                placeholder="Optional original title"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Medium</label>
+              <select
+                value={draft.type}
+                onChange={(e) => handleTypeChange(e.target.value as MediaType)}
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              >
+                {(Object.keys(MEDIA_TYPE_META) as MediaType[]).map((t) => (
+                  <option key={t} value={t}>
+                    {MEDIA_TYPE_META[t].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Format</label>
+              <input
+                type="text"
+                value={draft.format}
+                onChange={(e) => setDraft({ ...draft, format: e.target.value })}
+                placeholder="TV Series, Novel, Action RPG"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Release Status</label>
+              <select
+                value={draft.status}
+                onChange={(e) => setDraft({ ...draft, status: e.target.value as ReleaseStatus })}
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              >
+                {Object.entries(RELEASE_STATUS_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Release Year</label>
+              <input
+                type="number"
+                value={draft.year}
+                onChange={(e) => setDraft({ ...draft, year: e.target.value })}
+                placeholder="2025"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 font-mono text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Total Units</label>
+              <input
+                type="number"
+                min={0}
+                value={draft.unitsTotal}
+                onChange={(e) => setDraft({ ...draft, unitsTotal: e.target.value })}
+                placeholder="24"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 font-mono text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Unit Label</label>
+              <input
+                type="text"
+                value={draft.unitLabel}
+                onChange={(e) => setDraft({ ...draft, unitLabel: e.target.value })}
+                placeholder="Episodes"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Score (1–100)</label>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={draft.meanScore}
+                onChange={(e) => setDraft({ ...draft, meanScore: e.target.value })}
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 font-mono text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">
+                Creator / Studio / Author / Director
+              </label>
+              <input
+                type="text"
+                value={draft.creator}
+                onChange={(e) => setDraft({ ...draft, creator: e.target.value })}
+                placeholder="e.g. Sunrise, A24, FromSoftware"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">
+                Genres (comma-separated)
+              </label>
+              <input
+                type="text"
+                value={draft.genres}
+                onChange={(e) => setDraft({ ...draft, genres: e.target.value })}
+                placeholder="Sci-Fi, Drama, Mystery"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">
+                Tags (comma-separated)
+              </label>
+              <input
+                type="text"
+                value={draft.tags}
+                onChange={(e) => setDraft({ ...draft, tags: e.target.value })}
+                placeholder="Cyberpunk, Atmospheric, Indie"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Cover Image URL (optional)</label>
+              <input
+                type="text"
+                value={draft.coverImage}
+                onChange={(e) => setDraft({ ...draft, coverImage: e.target.value })}
+                placeholder="https://... (leave blank for editorial cover)"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Synopsis / Overview</label>
+            <textarea
+              rows={4}
+              value={draft.description}
+              onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+              placeholder="Write a concise summary..."
+              className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 border-t border-[#1E2B3A] pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-md border border-[#243447] px-4 py-2 text-xs font-medium text-[#8BA0B2] hover:text-[#EDF1F5] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 rounded-md bg-[#3DB4F2] px-5 py-2 text-xs font-semibold text-[#08121C] hover:bg-[#5AC2F6] disabled:opacity-50 cursor-pointer"
+            >
+              {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>{isEditing ? 'Save Changes' : 'Create Entry'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
