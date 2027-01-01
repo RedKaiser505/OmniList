@@ -9,16 +9,18 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
+  getCategoryMeta,
   LIST_STATUS_LABELS,
-  MEDIA_TYPE_META,
   RELEASE_STATUS_LABELS,
   type ListStatus,
+  type MediaCategoryDef,
   type MediaEntry,
   type UserListItem,
 } from '../types.ts';
 import { MediaCover } from './MediaCover.tsx';
 
 interface MediaDetailViewProps {
+  categories: MediaCategoryDef[];
   entry: MediaEntry;
   allMedia: MediaEntry[];
   listItem?: UserListItem;
@@ -31,6 +33,7 @@ interface MediaDetailViewProps {
 }
 
 export function MediaDetailView({
+  categories,
   entry,
   allMedia,
   listItem,
@@ -41,7 +44,7 @@ export function MediaDetailView({
   onEditEntry,
   onDeleteEntry,
 }: MediaDetailViewProps) {
-  const meta = MEDIA_TYPE_META[entry.type];
+  const meta = getCategoryMeta(categories, entry.type);
   const [notesDraft, setNotesDraft] = useState(listItem?.notes ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -64,7 +67,6 @@ export function MediaDetailView({
 
   return (
     <div className="pb-16">
-      {/* Banner Header */}
       <div
         className="relative h-52 w-full overflow-hidden border-b border-[#1E2B3A] sm:h-64"
         style={{
@@ -124,14 +126,11 @@ export function MediaDetailView({
         </div>
       </div>
 
-      {/* Main Content Container */}
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6">
-        {/* Top Header Overlap Row */}
         <div className="-mt-24 relative z-20 grid grid-cols-1 gap-8 md:grid-cols-12">
-          {/* Left Poster + Actions */}
           <div className="md:col-span-3">
             <div className="aspect-[3/4] w-48 overflow-hidden rounded-md border border-[#243447] bg-[#151F2E] shadow-2xl md:w-full">
-              <MediaCover entry={entry} />
+              <MediaCover entry={entry} categories={categories} />
             </div>
 
             <div className="mt-4 flex items-center gap-2">
@@ -170,7 +169,6 @@ export function MediaDetailView({
               </button>
             </div>
 
-            {/* Structured Infobox Metadata */}
             <dl className="mt-6 divide-y divide-[#1E2B3A] rounded-lg border border-[#1E2B3A] bg-[#151F2E] px-4 py-1 text-xs">
               <div className="flex justify-between gap-3 py-2.5">
                 <dt className="text-[#7D93A8]">Medium</dt>
@@ -180,6 +178,12 @@ export function MediaDetailView({
                 <dt className="text-[#7D93A8]">Format</dt>
                 <dd className="font-medium text-[#EDF1F5]">{entry.format}</dd>
               </div>
+              {entry.origin && (
+                <div className="flex justify-between gap-3 py-2.5">
+                  <dt className="text-[#7D93A8]">Origin</dt>
+                  <dd className="font-medium text-[#EDF1F5]">{entry.origin}</dd>
+                </div>
+              )}
               <div className="flex justify-between gap-3 py-2.5">
                 <dt className="text-[#7D93A8]">{entry.unitLabel}</dt>
                 <dd className="font-mono text-[#EDF1F5] tabular-nums">{entry.unitsTotal ?? 'Ongoing'}</dd>
@@ -223,10 +227,15 @@ export function MediaDetailView({
             </dl>
           </div>
 
-          {/* Right Synopsis, Personal Tracker, Cast & Related */}
           <div className="pt-2 md:col-span-9 md:pt-28">
             <div className="mb-1 text-xs text-[#8BA0B2]">
               <span>{meta.label}</span>
+              {entry.origin && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  <span>{entry.origin}</span>
+                </>
+              )}
               <span aria-hidden="true"> · </span>
               <span>{entry.creator}</span>
               {entry.year && (
@@ -248,7 +257,6 @@ export function MediaDetailView({
               {entry.description}
             </p>
 
-            {/* Unboxed Genre & Tag Metadata */}
             <div className="mt-5 space-y-1.5 text-xs text-[#8BA0B2]">
               <div>
                 <span className="text-[#63788B]">Genres: </span>
@@ -262,7 +270,6 @@ export function MediaDetailView({
               )}
             </div>
 
-            {/* Inline Personal Tracking Workspace */}
             <section className="mt-8 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-5">
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1E2B3A] pb-4">
                 <div>
@@ -366,7 +373,6 @@ export function MediaDetailView({
               </div>
             </section>
 
-            {/* Cast / Key Figures */}
             {entry.cast && entry.cast.length > 0 && (
               <section className="mt-8">
                 <h2 className="font-display text-base font-semibold text-[#EDF1F5] mb-3">
@@ -389,7 +395,6 @@ export function MediaDetailView({
               </section>
             )}
 
-            {/* Related Database Entries */}
             {relatedEntries.length > 0 && (
               <section className="mt-8">
                 <h2 className="font-display text-base font-semibold text-[#EDF1F5] mb-3">
@@ -404,10 +409,10 @@ export function MediaDetailView({
                       className="flex items-center gap-3 rounded-md border border-[#1E2B3A] bg-[#151F2E] p-2.5 text-left hover:border-[#3DB4F2] transition-colors cursor-pointer"
                     >
                       <div className="h-16 w-12 shrink-0 overflow-hidden rounded border border-[#243447]">
-                        <MediaCover entry={rel} />
+                        <MediaCover entry={rel} categories={categories} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs text-[#3DB4F2]">{MEDIA_TYPE_META[rel.type].label}</p>
+                        <p className="text-xs text-[#3DB4F2]">{getCategoryMeta(categories, rel.type).label}</p>
                         <p className="text-sm font-medium text-[#EDF1F5] truncate">{rel.title}</p>
                         <p className="text-xs text-[#8BA0B2] truncate">
                           {rel.year ?? '—'} · {rel.meanScore}%

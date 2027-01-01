@@ -1,30 +1,66 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, ExternalLink, Globe, Loader2, Pencil, Plus, Search } from 'lucide-react';
-import { MEDIA_TYPE_META, type ImportCandidate, type MediaEntry } from '../types.ts';
+import {
+  getCategoryMeta,
+  type ImportCandidate,
+  type MediaCategoryDef,
+  type MediaEntry,
+} from '../types.ts';
 import { MediaCover } from './MediaCover.tsx';
 
 interface ImportScrapeViewProps {
+  categories: MediaCategoryDef[];
+  focusedCategory: MediaCategoryDef | null;
   existingMedia: MediaEntry[];
   onImportDirect: (candidate: ImportCandidate) => Promise<void>;
   onCustomizeDraft: (candidate: ImportCandidate) => void;
 }
 
 const API_SOURCES = [
-  { id: 'anilist-anime', label: 'AniList (Anime)', placeholder: 'e.g. Cowboy Bebop, Frieren, Evangelion' },
-  { id: 'anilist-manga', label: 'AniList (Manga)', placeholder: 'e.g. Vagabond, Berserk, Monster' },
-  { id: 'tvmaze', label: 'TVMaze (Series)', placeholder: 'e.g. Severance, Dark, Twin Peaks' },
-  { id: 'openlibrary', label: 'Open Library (Books)', placeholder: 'e.g. Dune, Neuromancer, Piranesi' },
-  { id: 'itunes-film', label: 'iTunes (Films)', placeholder: 'e.g. Blade Runner, Spirited Away, Dune' },
-  { id: 'wikipedia', label: 'Wikipedia (Games & Any)', placeholder: 'e.g. Elden Ring, Hollow Knight, Disco Elysium' },
+  { id: 'anilist-anime', label: 'AniList (Anime & Donghua)', placeholder: 'e.g. Frieren, Link Click, Heaven Official Blessing' },
+  { id: 'anilist-donghua', label: 'AniList (Donghua Only)', placeholder: 'e.g. Mo Dao Zu Shi, Fog Hill, Lord of Mysteries' },
+  { id: 'anilist-manga', label: 'AniList (Manga & Manhwa)', placeholder: 'e.g. Vagabond, Solo Leveling, Omniscient Reader' },
+  { id: 'tvmaze-drama', label: 'TVMaze (Dramas & Asian TV)', placeholder: 'e.g. Crash Landing on You, The Untamed, Nirvana in Fire' },
+  { id: 'tvmaze', label: 'TVMaze (All TV Series)', placeholder: 'e.g. Severance, Dark, Twin Peaks' },
+  { id: 'openlibrary', label: 'Open Library (Books & Novels)', placeholder: 'e.g. Dune, Three-Body Problem, Piranesi' },
+  { id: 'itunes-film', label: 'iTunes (Films)', placeholder: 'e.g. Blade Runner, Oldboy, Spirited Away' },
+  { id: 'wikipedia', label: 'Wikipedia (Games, Drama, Anything)', placeholder: 'e.g. Elden Ring, The Glory, Black Myth Wukong' },
 ];
 
+function preferredSourceForType(typeId: string | null): string {
+  switch (typeId) {
+    case 'donghua':
+      return 'anilist-donghua';
+    case 'drama':
+      return 'tvmaze-drama';
+    case 'manga':
+    case 'manhwa':
+      return 'anilist-manga';
+    case 'series':
+      return 'tvmaze';
+    case 'book':
+      return 'openlibrary';
+    case 'film':
+      return 'itunes-film';
+    case 'game':
+      return 'wikipedia';
+    case 'anime':
+      return 'anilist-anime';
+    default:
+      return typeId ? 'wikipedia' : 'anilist-anime';
+  }
+}
+
 export function ImportScrapeView({
+  categories,
+  focusedCategory,
   existingMedia,
   onImportDirect,
   onCustomizeDraft,
 }: ImportScrapeViewProps) {
   const [mode, setMode] = useState<'api' | 'scrape'>('api');
-  const [source, setSource] = useState('anilist-anime');
+  const [source, setSource] = useState(() => preferredSourceForType(focusedCategory?.id ?? null));
+  const [targetTypeOverride, setTargetTypeOverride] = useState<string>(focusedCategory?.id ?? 'auto');
   const [query, setQuery] = useState('');
   const [apiResults, setApiResults] = useState<ImportCandidate[]>([]);
   const [apiLoading, setApiLoading] = useState(false);
@@ -36,9 +72,29 @@ export function ImportScrapeView({
   const [scrapedCandidate, setScrapedCandidate] = useState<ImportCandidate | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
 
-  const existingTitles = new Set(existingMedia.map((m) => m.title.toLowerCase()));
+  useEffect(() => {
+    if (focusedCategory) {
+      setSource(preferredSourceForType(focusedCategory.id));
+      setTargetTypeOverride(focusedCategory.id);
+    } else {
+      setTargetTypeOverride('auto');
+    }
+  }, [focusedCategory]);
 
+  const existingTitles = new Set(existingMedia.map((m) => m.title.toLowerCase()));
   const selectedSourceMeta = API_SOURCES.find((s) => s.id === source) ?? API_SOURCES[0];
+
+  const resolveCandidateWithOverride = (cand: ImportCandidate): ImportCandidate => {
+    const chosenId = focusedCategory ? focusedCategory.id : targetTypeOverride;
+    if (chosenId === 'auto') return cand;
+    const cat = getCategoryMeta(categories, chosenId);
+    return {
+      ...cand,
+      type: cat.id,
+      unitLabel: cat.defaultUnit,
+      accentColor: cat.accentColor,
+    };
+  };
 
   const handleApiSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,9 +138,10 @@ export function ImportScrapeView({
   };
 
   const handleQuickSave = async (candidate: ImportCandidate) => {
-    setSavingId(candidate.externalId);
+    const resolved = resolveCandidateWithOverride(candidate);
+    setSavingId(resolved.externalId);
     try {
-      await onImportDirect(candidate);
+      await onImportDirect(resolved);
     } finally {
       setSavingId(null);
     }
@@ -94,33 +151,67 @@ export function ImportScrapeView({
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6">
       <div className="mb-6 border-b border-[#1E2B3A] pb-5">
         <h1 className="font-display text-2xl font-bold tracking-tight text-[#EDF1F5]">
-          Import via Live APIs or Scrape Any URL
+          {focusedCategory
+            ? `Import ${focusedCategory.plural} via API or URL`
+            : 'Import via Live APIs or Scrape Any URL'}
         </h1>
         <p className="mt-1 text-sm text-[#8BA0B2]">
-          Pull real records directly from public media APIs or extract structured metadata from any webpage into your own database.
+          {focusedCategory
+            ? `Pull live records or scrape webpages and save them directly into your ${focusedCategory.label} catalog.`
+            : 'Pull real records for anime, donghua, dramas, manhwa, games, films, or books—and assign them to any medium in your database.'}
         </p>
       </div>
 
-      {/* Mode Switch */}
-      <div className="mb-6 inline-flex items-center gap-1 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-1">
-        <button
-          type="button"
-          onClick={() => setMode('api')}
-          className={`rounded-md px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-            mode === 'api' ? 'bg-[#3DB4F2] text-[#08121C]' : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
-          }`}
-        >
-          Live API Search
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('scrape')}
-          className={`rounded-md px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-            mode === 'scrape' ? 'bg-[#3DB4F2] text-[#08121C]' : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
-          }`}
-        >
-          URL Metadata Scraper
-        </button>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="inline-flex items-center gap-1 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-1">
+          <button
+            type="button"
+            onClick={() => setMode('api')}
+            className={`rounded-md px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              mode === 'api'
+                ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+            }`}
+          >
+            Live API Search
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('scrape')}
+            className={`rounded-md px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              mode === 'scrape'
+                ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+            }`}
+          >
+            URL Metadata Scraper
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          <label htmlFor="import-as-select" className="text-[#8BA0B2] whitespace-nowrap">
+            Save Imported As:
+          </label>
+          {focusedCategory ? (
+            <span className="rounded-md border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1.5 font-semibold text-[var(--accent)]">
+              {focusedCategory.label} (Focus Locked)
+            </span>
+          ) : (
+            <select
+              id="import-as-select"
+              value={targetTypeOverride}
+              onChange={(e) => setTargetTypeOverride(e.target.value)}
+              className="rounded-md border border-[#243447] bg-[#151F2E] px-3 py-1.5 text-xs text-[#EDF1F5] focus:border-[var(--accent)] focus:outline-none"
+            >
+              <option value="auto">Auto-Detect Medium</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
 
       {mode === 'api' ? (
@@ -138,7 +229,7 @@ export function ImportScrapeView({
                   setApiResults([]);
                   setApiError('');
                 }}
-                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[var(--accent)] focus:outline-none"
               >
                 {API_SOURCES.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -157,7 +248,7 @@ export function ImportScrapeView({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={selectedSourceMeta.placeholder}
-                  className="w-full rounded-md border border-[#243447] bg-[#0B1622] py-2 pl-9 pr-3 text-sm text-[#EDF1F5] placeholder-[#647A90] focus:border-[#3DB4F2] focus:outline-none"
+                  className="w-full rounded-md border border-[#243447] bg-[#0B1622] py-2 pl-9 pr-3 text-sm text-[#EDF1F5] placeholder-[#647A90] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -166,7 +257,7 @@ export function ImportScrapeView({
               <button
                 type="submit"
                 disabled={apiLoading || !query.trim()}
-                className="flex w-full items-center justify-center gap-2 rounded-md bg-[#3DB4F2] px-4 py-2 text-sm font-semibold text-[#08121C] hover:bg-[#5AC2F6] disabled:opacity-50 transition-colors cursor-pointer"
+                className="flex w-full items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-ink)] hover:brightness-110 disabled:opacity-50 transition-all cursor-pointer"
               >
                 {apiLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                 <span>Fetch</span>
@@ -191,16 +282,17 @@ export function ImportScrapeView({
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {apiResults.map((cand) => {
+              {apiResults.map((rawCand) => {
+                const cand = resolveCandidateWithOverride(rawCand);
                 const alreadySaved = existingTitles.has(cand.title.toLowerCase());
-                const meta = MEDIA_TYPE_META[cand.type];
+                const meta = getCategoryMeta(categories, cand.type);
                 return (
                   <article
                     key={cand.externalId}
                     className="flex gap-4 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-4"
                   >
                     <div className="h-36 w-24 shrink-0 overflow-hidden rounded border border-[#243447]">
-                      <MediaCover entry={{ id: cand.externalId, ...cand }} />
+                      <MediaCover entry={{ id: cand.externalId, ...cand }} categories={categories} />
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col justify-between">
                       <div>
@@ -208,12 +300,13 @@ export function ImportScrapeView({
                           <h3 className="font-display text-base font-semibold text-[#EDF1F5] line-clamp-1">
                             {cand.title}
                           </h3>
-                          <span className="font-mono text-xs font-semibold text-[#3DB4F2] tabular-nums shrink-0">
+                          <span className="font-mono text-xs font-semibold text-[var(--accent)] tabular-nums shrink-0">
                             {cand.meanScore}%
                           </span>
                         </div>
                         <p className="mt-0.5 text-xs text-[#8BA0B2] truncate">
-                          {meta.label} · {cand.year ?? 'TBA'} · {cand.creator}
+                          {meta.label}
+                          {cand.origin ? ` · ${cand.origin}` : ''} · {cand.year ?? 'TBA'} · {cand.creator}
                         </p>
                         <p className="mt-2 text-xs leading-relaxed text-[#B7C6D4] line-clamp-3">
                           {cand.description}
@@ -228,7 +321,7 @@ export function ImportScrapeView({
                           className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                             alreadySaved
                               ? 'bg-[#4CCA51]/15 text-[#4CCA51] cursor-default'
-                              : 'bg-[#3DB4F2] text-[#08121C] hover:bg-[#5AC2F6]'
+                              : 'bg-[var(--accent)] text-[var(--accent-ink)] hover:brightness-110'
                           }`}
                         >
                           {savingId === cand.externalId ? (
@@ -238,13 +331,13 @@ export function ImportScrapeView({
                           ) : (
                             <Plus className="h-3.5 w-3.5" />
                           )}
-                          <span>{alreadySaved ? 'In Database' : 'Save to DB'}</span>
+                          <span>{alreadySaved ? 'In Database' : `Save as ${meta.label}`}</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => onCustomizeDraft(cand)}
-                          className="inline-flex items-center gap-1.5 rounded border border-[#243447] px-3 py-1.5 text-xs font-medium text-[#EDF1F5] hover:border-[#3DB4F2] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded border border-[#243447] px-3 py-1.5 text-xs font-medium text-[#EDF1F5] hover:border-[var(--accent)] cursor-pointer"
                         >
                           <Pencil className="h-3 w-3" />
                           <span>Edit Before Saving</span>
@@ -255,7 +348,7 @@ export function ImportScrapeView({
                             href={cand.externalUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="ml-auto text-xs text-[#8BA0B2] hover:text-[#3DB4F2]"
+                            className="ml-auto text-xs text-[#8BA0B2] hover:text-[var(--accent)]"
                             aria-label={`View ${cand.title} external source`}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
@@ -270,14 +363,13 @@ export function ImportScrapeView({
           )}
         </div>
       ) : (
-        /* Live URL Metadata Scraper */
         <div className="max-w-3xl">
           <form
             onSubmit={(e) => void handleScrape(e)}
             className="rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-5"
           >
             <label className="block text-xs font-medium text-[#8BA0B2] mb-2">
-              Target Webpage URL (Wikipedia, IMDb, Steam, Goodreads, Letterboxd, AniList, or article)
+              Target Webpage URL (MyDramaList, Wikipedia, IMDb, Steam, Goodreads, AniList, or any site)
             </label>
             <div className="flex flex-col gap-3 sm:flex-row">
               <div className="relative flex-1">
@@ -287,14 +379,14 @@ export function ImportScrapeView({
                   required
                   value={scrapeUrl}
                   onChange={(e) => setScrapeUrl(e.target.value)}
-                  placeholder="https://en.wikipedia.org/wiki/Cowboy_Bebop"
-                  className="w-full rounded-md border border-[#243447] bg-[#0B1622] py-2 pl-9 pr-3 text-sm text-[#EDF1F5] placeholder-[#647A90] focus:border-[#3DB4F2] focus:outline-none"
+                  placeholder="https://en.wikipedia.org/wiki/Link_Click"
+                  className="w-full rounded-md border border-[#243447] bg-[#0B1622] py-2 pl-9 pr-3 text-sm text-[#EDF1F5] placeholder-[#647A90] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
                 disabled={scrapeLoading || !scrapeUrl.trim()}
-                className="inline-flex items-center justify-center gap-2 rounded-md bg-[#3DB4F2] px-5 py-2 text-sm font-semibold text-[#08121C] hover:bg-[#5AC2F6] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-5 py-2 text-sm font-semibold text-[var(--accent-ink)] hover:brightness-110 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {scrapeLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
                 <span>Scrape Metadata</span>
@@ -311,48 +403,52 @@ export function ImportScrapeView({
             </div>
           )}
 
-          {scrapedCandidate && (
-            <div className="mt-6 flex flex-col gap-5 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-5 sm:flex-row">
-              <div className="h-48 w-36 shrink-0 overflow-hidden rounded border border-[#243447]">
-                <MediaCover entry={{ id: scrapedCandidate.externalId, ...scrapedCandidate }} />
-              </div>
-
-              <div className="flex flex-1 flex-col justify-between">
-                <div>
-                  <p className="text-xs text-[#3DB4F2]">{scrapedCandidate.source}</p>
-                  <h3 className="mt-1 font-display text-xl font-bold text-[#EDF1F5]">
-                    {scrapedCandidate.title}
-                  </h3>
-                  <p className="mt-1 text-xs text-[#8BA0B2]">
-                    Detected: {MEDIA_TYPE_META[scrapedCandidate.type].label} · {scrapedCandidate.year ?? 'Year unknown'} · {scrapedCandidate.creator}
-                  </p>
-                  <p className="mt-3 text-sm leading-relaxed text-[#C9D6E2]">
-                    {scrapedCandidate.description}
-                  </p>
+          {scrapedCandidate && (() => {
+            const resolved = resolveCandidateWithOverride(scrapedCandidate);
+            const meta = getCategoryMeta(categories, resolved.type);
+            return (
+              <div className="mt-6 flex flex-col gap-5 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-5 sm:flex-row">
+                <div className="h-48 w-36 shrink-0 overflow-hidden rounded border border-[#243447]">
+                  <MediaCover entry={{ id: resolved.externalId, ...resolved }} categories={categories} />
                 </div>
 
-                <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[#1E2B3A] pt-4">
-                  <button
-                    type="button"
-                    disabled={savingId === scrapedCandidate.externalId}
-                    onClick={() => void handleQuickSave(scrapedCandidate)}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#3DB4F2] px-4 py-2 text-xs font-semibold text-[#08121C] hover:bg-[#5AC2F6] cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Save Directly to Database</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onCustomizeDraft(scrapedCandidate)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#243447] px-4 py-2 text-xs font-medium text-[#EDF1F5] hover:border-[#3DB4F2] cursor-pointer"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    <span>Review & Edit Fields</span>
-                  </button>
+                <div className="flex flex-1 flex-col justify-between">
+                  <div>
+                    <p className="text-xs text-[var(--accent)]">{resolved.source}</p>
+                    <h3 className="mt-1 font-display text-xl font-bold text-[#EDF1F5]">
+                      {resolved.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-[#8BA0B2]">
+                      Medium: {meta.label} · {resolved.year ?? 'Year unknown'} · {resolved.creator}
+                    </p>
+                    <p className="mt-3 text-sm leading-relaxed text-[#C9D6E2]">
+                      {resolved.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[#1E2B3A] pt-4">
+                    <button
+                      type="button"
+                      disabled={savingId === resolved.externalId}
+                      onClick={() => void handleQuickSave(resolved)}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] hover:brightness-110 cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Save as {meta.label}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCustomizeDraft(resolved)}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[#243447] px-4 py-2 text-xs font-medium text-[#EDF1F5] hover:border-[var(--accent)] cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Review & Edit Fields</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       )}
     </div>

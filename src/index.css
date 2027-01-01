@@ -9,6 +9,8 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --accent: #3db4f2;
+    --accent-ink: #08121c;
   }
 
   body {

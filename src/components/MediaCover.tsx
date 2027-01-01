@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { MEDIA_TYPE_META, type MediaEntry } from '../types.ts';
+import { getCategoryMeta, type MediaCategoryDef, type MediaEntry } from '../types.ts';
 
 interface MediaCoverProps {
   entry: Pick<MediaEntry, 'id' | 'title' | 'nativeTitle' | 'type' | 'format' | 'year' | 'creator' | 'coverImage' | 'accentColor'>;
+  categories: MediaCategoryDef[];
   className?: string;
 }
 
@@ -15,13 +16,13 @@ function hashSeed(str: string): number {
   return Math.abs(h);
 }
 
-export function MediaCover({ entry, className = '' }: MediaCoverProps) {
+export function MediaCover({ entry, categories, className = '' }: MediaCoverProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const showImage = Boolean(entry.coverImage) && !imgFailed;
   const seed = hashSeed(entry.id || entry.title);
   const variant = seed % 3;
-  const accent = entry.accentColor || '#3DB4F2';
-  const meta = MEDIA_TYPE_META[entry.type];
+  const meta = getCategoryMeta(categories, entry.type);
+  const accent = entry.accentColor || meta.accentColor || '#3DB4F2';
 
   if (showImage) {
     return (
@@ -42,7 +43,6 @@ export function MediaCover({ entry, className = '' }: MediaCoverProps) {
         backgroundImage: `radial-gradient(circle at 82% 18%, ${accent}26 0%, transparent 56%), linear-gradient(165deg, #162333 0%, #0D1622 100%)`,
       }}
     >
-      {/* Bespoke geometric monograph linework */}
       <svg
         aria-hidden="true"
         viewBox="0 0 240 320"

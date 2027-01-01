@@ -1,8 +1,18 @@
-export type MediaType = 'anime' | 'manga' | 'game' | 'film' | 'series' | 'book';
+export type MediaType = string;
 
 export type ReleaseStatus = 'RELEASING' | 'FINISHED' | 'UPCOMING' | 'HIATUS';
 
 export type ListStatus = 'CURRENT' | 'COMPLETED' | 'PLANNING' | 'PAUSED' | 'DROPPED';
+
+export interface MediaCategoryDef {
+  id: string;
+  label: string;
+  plural: string;
+  currentVerb: string;
+  defaultUnit: string;
+  defaultFormat: string;
+  accentColor: string;
+}
 
 export interface MediaCastMember {
   name: string;
@@ -16,6 +26,7 @@ export interface MediaEntry {
   nativeTitle?: string;
   type: MediaType;
   format: string;
+  origin?: string;
   status: ReleaseStatus;
   year: number | null;
   unitsTotal: number | null;
@@ -60,6 +71,7 @@ export interface ActivityRecord {
 }
 
 export interface DatabasePayload {
+  categories: MediaCategoryDef[];
   media: MediaEntry[];
   list: Record<string, UserListItem>;
   activity: ActivityRecord[];
@@ -72,6 +84,7 @@ export interface ImportCandidate {
   nativeTitle?: string;
   type: MediaType;
   format: string;
+  origin?: string;
   status: ReleaseStatus;
   year: number | null;
   unitsTotal: number | null;
@@ -91,7 +104,9 @@ export interface MediaDraft {
   title: string;
   nativeTitle: string;
   type: MediaType;
+  customTypeName?: string;
   format: string;
+  origin: string;
   status: ReleaseStatus;
   year: string;
   unitsTotal: string;
@@ -107,53 +122,112 @@ export interface MediaDraft {
   externalUrl: string;
 }
 
-export const MEDIA_TYPE_META: Record<
-  MediaType,
-  { label: string; plural: string; currentVerb: string; defaultUnit: string; defaultFormat: string }
-> = {
-  anime: {
+export const DEFAULT_CATEGORIES: MediaCategoryDef[] = [
+  {
+    id: 'anime',
     label: 'Anime',
     plural: 'Anime',
     currentVerb: 'Watching',
     defaultUnit: 'Episodes',
     defaultFormat: 'TV Series',
+    accentColor: '#3DB4F2',
   },
-  manga: {
+  {
+    id: 'donghua',
+    label: 'Donghua',
+    plural: 'Donghua',
+    currentVerb: 'Watching',
+    defaultUnit: 'Episodes',
+    defaultFormat: 'ONA',
+    accentColor: '#38BDF8',
+  },
+  {
+    id: 'drama',
+    label: 'Drama',
+    plural: 'Dramas',
+    currentVerb: 'Watching',
+    defaultUnit: 'Episodes',
+    defaultFormat: 'Drama Series',
+    accentColor: '#F472B6',
+  },
+  {
+    id: 'manga',
     label: 'Manga',
     plural: 'Manga',
     currentVerb: 'Reading',
     defaultUnit: 'Chapters',
     defaultFormat: 'Manga',
+    accentColor: '#E85D75',
   },
-  game: {
+  {
+    id: 'manhwa',
+    label: 'Manhwa',
+    plural: 'Manhwa',
+    currentVerb: 'Reading',
+    defaultUnit: 'Chapters',
+    defaultFormat: 'Webtoon',
+    accentColor: '#A78BFA',
+  },
+  {
+    id: 'game',
     label: 'Game',
     plural: 'Games',
     currentVerb: 'Playing',
     defaultUnit: 'Hours',
     defaultFormat: 'Action RPG',
+    accentColor: '#9281F7',
   },
-  film: {
+  {
+    id: 'film',
     label: 'Film',
     plural: 'Films',
     currentVerb: 'Watching',
     defaultUnit: 'Minutes',
     defaultFormat: 'Feature Film',
+    accentColor: '#F79A63',
   },
-  series: {
+  {
+    id: 'series',
     label: 'Series',
     plural: 'Series',
     currentVerb: 'Watching',
     defaultUnit: 'Episodes',
     defaultFormat: 'Drama Series',
+    accentColor: '#4CCA51',
   },
-  book: {
+  {
+    id: 'book',
     label: 'Book',
     plural: 'Books',
     currentVerb: 'Reading',
     defaultUnit: 'Pages',
     defaultFormat: 'Novel',
+    accentColor: '#E1B555',
   },
-};
+];
+
+export function getCategoryMeta(
+  categories: MediaCategoryDef[],
+  typeId: string
+): MediaCategoryDef {
+  const found = categories.find((c) => c.id === typeId);
+  if (found) return found;
+  const fallbackName = typeId
+    ? typeId
+        .split('-')
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ')
+    : 'Media';
+  return {
+    id: typeId || 'custom',
+    label: fallbackName,
+    plural: fallbackName,
+    currentVerb: 'Tracking',
+    defaultUnit: 'Units',
+    defaultFormat: 'Standard',
+    accentColor: '#3DB4F2',
+  };
+}
 
 export const LIST_STATUS_LABELS: Record<ListStatus, string> = {
   CURRENT: 'In Progress',

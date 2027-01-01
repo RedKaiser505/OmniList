@@ -1,37 +1,58 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TopBar, type NavTab } from './components/TopBar.tsx';
 import { BrowseView } from './components/BrowseView.tsx';
 import { MediaDetailView } from './components/MediaDetailView.tsx';
 import { MyListView } from './components/MyListView.tsx';
 import { ImportScrapeView } from './components/ImportScrapeView.tsx';
 import { ActivityView, StatsView } from './components/StatsActivityView.tsx';
+import { AdminPanel } from './components/AdminPanel.tsx';
 import { EntryEditorModal } from './components/EntryEditorModal.tsx';
+import { CategoryManagerModal } from './components/CategoryManagerModal.tsx';
 import {
-  MEDIA_TYPE_META,
+  DEFAULT_CATEGORIES,
+  getCategoryMeta,
   type DatabasePayload,
   type ImportCandidate,
   type ListStatus,
+  type MediaCategoryDef,
   type MediaDraft,
   type MediaEntry,
   type UserListItem,
 } from './types.ts';
 
-function createBlankDraft(): MediaDraft {
+const FOCUS_STORAGE_KEY = 'omnidb_focus_type';
+
+function getContrastInk(hex: string): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return '#08121c';
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.4 ? '#08121c' : '#ffffff';
+}
+
+function createBlankDraft(
+  categories: MediaCategoryDef[],
+  focusedCategory: MediaCategoryDef | null
+): MediaDraft {
+  const first = focusedCategory ?? categories[0] ?? DEFAULT_CATEGORIES[0];
   return {
     title: '',
     nativeTitle: '',
-    type: 'anime',
-    format: MEDIA_TYPE_META.anime.defaultFormat,
+    type: first.id,
+    format: first.defaultFormat,
+    origin: '',
     status: 'FINISHED',
     year: String(new Date().getFullYear()),
     unitsTotal: '12',
-    unitLabel: MEDIA_TYPE_META.anime.defaultUnit,
+    unitLabel: first.defaultUnit,
     creator: '',
     genres: '',
     tags: '',
     description: '',
     coverImage: '',
-    accentColor: '#3DB4F2',
+    accentColor: first.accentColor,
     meanScore: '82',
     sourceLabel: 'Custom Database Entry',
     externalUrl: '',
@@ -44,6 +65,7 @@ function candidateToDraft(c: ImportCandidate): MediaDraft {
     nativeTitle: c.nativeTitle ?? '',
     type: c.type,
     format: c.format,
+    origin: c.origin ?? '',
     status: c.status,
     year: c.year ? String(c.year) : '',
     unitsTotal: c.unitsTotal ? String(c.unitsTotal) : '',
@@ -67,6 +89,7 @@ function entryToDraft(e: MediaEntry): MediaDraft {
     nativeTitle: e.nativeTitle ?? '',
     type: e.type,
     format: e.format,
+    origin: e.origin ?? '',
     status: e.status,
     year: e.year ? String(e.year) : '',
     unitsTotal: e.unitsTotal ? String(e.unitsTotal) : '',
@@ -89,9 +112,17 @@ export default function App() {
   const [loadError, setLoadError] = useState('');
   const [activeTab, setActiveTab] = useState<NavTab>('browse');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focusedType, setFocusedTypeState] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem(FOCUS_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
   const [editorState, setEditorState] = useState<{ open: boolean; draft: MediaDraft; isEditing: boolean }>({
     open: false,
-    draft: createBlankDraft(),
+    draft: createBlankDraft(DEFAULT_CATEGORIES, null),
     isEditing: false,
   });
   const [toast, setToast] = useState<string | null>(null);
@@ -103,6 +134,41 @@ export default function App() {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
+
+  const categories = db?.categories ?? DEFAULT_CATEGORIES;
+
+  const focusedCategory = useMemo(() => {
+    if (!focusedType) return null;
+    return categories.find((c) => c.id === focusedType) ?? null;
+  }, [focusedType, categories]);
+
+  useEffect(() => {
+    const accent = focusedCategory?.accentColor ?? '#3DB4F2';
+    document.documentElement.style.setProperty('--accent', accent);
+    document.documentElement.style.setProperty('--accent-ink', getContrastInk(accent));
+    document.title = focusedCategory
+      ? `${focusedCategory.label}List — Dedicated ${focusedCategory.label} Database`
+      : 'OmniList — Multipurpose Media Database & Tracker';
+  }, [focusedCategory]);
+
+  const setFocusedType = useCallback(
+    (typeId: string | null) => {
+      setFocusedTypeState(typeId);
+      try {
+        if (typeId) {
+          window.localStorage.setItem(FOCUS_STORAGE_KEY, typeId);
+          const cat = categories.find((c) => c.id === typeId);
+          if (cat) showToast(`Focused on ${cat.label} mode`);
+        } else {
+          window.localStorage.removeItem(FOCUS_STORAGE_KEY);
+          showToast('Switched to All Media mode');
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [categories, showToast]
+  );
 
   const fetchDb = useCallback(async () => {
     setLoading(true);
@@ -125,13 +191,15 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && editorState.open) {
-        setEditorState((prev) => ({ ...prev, open: false }));
+      if (e.key === 'Escape') {
+        if (editorState.open) setEditorState((prev) => ({ ...prev, open: false }));
+        if (categoriesModalOpen) setCategoriesModalOpen(false);
         return;
       }
       if (
         e.key === '/' &&
         !editorState.open &&
+        !categoriesModalOpen &&
         activeTab === 'browse' &&
         !selectedId &&
         document.activeElement?.tagName !== 'INPUT' &&
@@ -143,7 +211,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editorState.open, activeTab, selectedId]);
+  }, [editorState.open, categoriesModalOpen, activeTab, selectedId]);
 
   const handleNavigate = (tab: NavTab) => {
     setActiveTab(tab);
@@ -189,6 +257,7 @@ export default function App() {
         nativeTitle: candidate.nativeTitle,
         type: candidate.type,
         format: candidate.format,
+        origin: candidate.origin,
         status: candidate.status,
         year: candidate.year,
         unitsTotal: candidate.unitsTotal,
@@ -214,15 +283,18 @@ export default function App() {
   };
 
   const handleSubmitEditor = async (draft: MediaDraft) => {
+    const meta = getCategoryMeta(categories, draft.type);
     const payload = {
       title: draft.title.trim(),
       nativeTitle: draft.nativeTitle.trim() || undefined,
       type: draft.type,
-      format: draft.format.trim() || MEDIA_TYPE_META[draft.type].defaultFormat,
+      customTypeName: draft.customTypeName?.trim() || undefined,
+      format: draft.format.trim() || meta.defaultFormat,
+      origin: draft.origin.trim() || undefined,
       status: draft.status,
       year: draft.year ? Number(draft.year) : null,
       unitsTotal: draft.unitsTotal ? Number(draft.unitsTotal) : null,
-      unitLabel: draft.unitLabel.trim() || MEDIA_TYPE_META[draft.type].defaultUnit,
+      unitLabel: draft.unitLabel.trim() || meta.defaultUnit,
       creator: draft.creator.trim() || 'Independent',
       genres: draft.genres
         .split(',')
@@ -250,7 +322,7 @@ export default function App() {
     const data = (await res.json()) as { entry?: MediaEntry; db?: DatabasePayload; error?: string };
     if (!res.ok) throw new Error(data.error || 'Save failed');
     if (data.db) setDb(data.db);
-    if (data.entry) {
+    if (data.entry && activeTab !== 'admin') {
       setSelectedId(data.entry.id);
       setActiveTab('browse');
     }
@@ -266,14 +338,35 @@ export default function App() {
     showToast('Entry removed from database');
   };
 
-  const handleResetDatabase = async () => {
-    const res = await fetch('/api/reset', { method: 'POST' });
-    const data = (await res.json()) as { db?: DatabasePayload };
-    if (res.ok && data.db) {
-      setDb(data.db);
-      setSelectedId(null);
-      showToast('Database restored to starter catalog');
+  const handleCreateCategory = async (cat: {
+    label: string;
+    plural: string;
+    currentVerb: string;
+    defaultUnit: string;
+    defaultFormat: string;
+    accentColor: string;
+  }) => {
+    const res = await fetch('/api/categories', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cat),
+    });
+    const data = (await res.json()) as { category?: MediaCategoryDef; db?: DatabasePayload; error?: string };
+    if (!res.ok) throw new Error(data.error || 'Failed to add medium');
+    if (data.db) setDb(data.db);
+    showToast(`Added "${cat.label}" medium`);
+  };
+
+  const handleDeleteCategory = async (id: string) => {
+    const res = await fetch(`/api/categories/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const data = (await res.json()) as { db?: DatabasePayload; error?: string };
+    if (!res.ok) {
+      showToast(data.error || 'Cannot delete medium');
+      return;
     }
+    if (data.db) setDb(data.db);
+    if (focusedType === id) setFocusedType(null);
+    showToast('Removed custom medium');
   };
 
   const selectedEntry = selectedId && db ? db.media.find((m) => m.id === selectedId) ?? null : null;
@@ -282,9 +375,14 @@ export default function App() {
     <div className="min-h-screen bg-[#0B1622] text-[#EDF1F5]">
       <TopBar
         activeTab={activeTab}
+        focusedCategory={focusedCategory}
         onNavigate={handleNavigate}
         onOpenCreate={() =>
-          setEditorState({ open: true, draft: createBlankDraft(), isEditing: false })
+          setEditorState({
+            open: true,
+            draft: createBlankDraft(categories, focusedCategory),
+            isEditing: false,
+          })
         }
       />
 
@@ -310,13 +408,14 @@ export default function App() {
             <button
               type="button"
               onClick={() => void fetchDb()}
-              className="mt-5 rounded-md bg-[#3DB4F2] px-4 py-2 text-xs font-semibold text-[#08121C] cursor-pointer"
+              className="mt-5 rounded-md bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
             >
               Retry Connection
             </button>
           </div>
         ) : selectedEntry ? (
           <MediaDetailView
+            categories={categories}
             entry={selectedEntry}
             allMedia={db.media}
             listItem={db.list[selectedEntry.id]}
@@ -331,6 +430,8 @@ export default function App() {
           />
         ) : activeTab === 'browse' ? (
           <BrowseView
+            categories={categories}
+            focusedCategory={focusedCategory}
             media={db.media}
             userList={db.list}
             searchRef={searchInputRef}
@@ -338,11 +439,19 @@ export default function App() {
             onQuickListUpdate={handleQuickListUpdate}
             onOpenImport={() => handleNavigate('import')}
             onOpenCreate={() =>
-              setEditorState({ open: true, draft: createBlankDraft(), isEditing: false })
+              setEditorState({
+                open: true,
+                draft: createBlankDraft(categories, focusedCategory),
+                isEditing: false,
+              })
             }
+            onOpenManageCategories={() => setCategoriesModalOpen(true)}
+            onSetFocusedType={setFocusedType}
           />
         ) : activeTab === 'mylist' ? (
           <MyListView
+            categories={categories}
+            focusedCategory={focusedCategory}
             media={db.media}
             userList={db.list}
             onSelectEntry={handleSelectEntry}
@@ -352,6 +461,8 @@ export default function App() {
           />
         ) : activeTab === 'import' ? (
           <ImportScrapeView
+            categories={categories}
+            focusedCategory={focusedCategory}
             existingMedia={db.media}
             onImportDirect={handleImportDirect}
             onCustomizeDraft={(candidate) =>
@@ -360,21 +471,61 @@ export default function App() {
           />
         ) : activeTab === 'stats' ? (
           <StatsView
+            categories={categories}
+            focusedCategory={focusedCategory}
             media={db.media}
             userList={db.list}
-            onResetDatabase={handleResetDatabase}
+            onOpenAdmin={() => handleNavigate('admin')}
+          />
+        ) : activeTab === 'admin' ? (
+          <AdminPanel
+            categories={categories}
+            media={db.media}
+            userList={db.list}
+            activity={db.activity}
+            focusedCategory={focusedCategory}
+            onRefreshDb={fetchDb}
+            onSelectEntry={handleSelectEntry}
+            onEditEntry={(entry) =>
+              setEditorState({ open: true, draft: entryToDraft(entry), isEditing: true })
+            }
+            onOpenCreate={() =>
+              setEditorState({
+                open: true,
+                draft: createBlankDraft(categories, focusedCategory),
+                isEditing: false,
+              })
+            }
+            onSetFocusedType={setFocusedType}
+            onShowToast={showToast}
           />
         ) : (
-          <ActivityView activity={db.activity} onSelectEntry={handleSelectEntry} />
+          <ActivityView
+            categories={categories}
+            focusedCategory={focusedCategory}
+            activity={db.activity}
+            onSelectEntry={handleSelectEntry}
+          />
         )}
       </main>
 
       {editorState.open && (
         <EntryEditorModal
+          categories={categories}
           initialDraft={editorState.draft}
           isEditing={editorState.isEditing}
           onClose={() => setEditorState((prev) => ({ ...prev, open: false }))}
           onSubmit={handleSubmitEditor}
+        />
+      )}
+
+      {categoriesModalOpen && db && (
+        <CategoryManagerModal
+          categories={categories}
+          media={db.media}
+          onClose={() => setCategoriesModalOpen(false)}
+          onCreateCategory={handleCreateCategory}
+          onDeleteCategory={handleDeleteCategory}
         />
       )}
 

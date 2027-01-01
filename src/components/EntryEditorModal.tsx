@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import {
-  MEDIA_TYPE_META,
+  getCategoryMeta,
   RELEASE_STATUS_LABELS,
+  type MediaCategoryDef,
   type MediaDraft,
-  type MediaType,
   type ReleaseStatus,
 } from '../types.ts';
 
 interface EntryEditorModalProps {
+  categories: MediaCategoryDef[];
   initialDraft: MediaDraft;
   isEditing: boolean;
   onClose: () => void;
@@ -16,23 +17,33 @@ interface EntryEditorModalProps {
 }
 
 export function EntryEditorModal({
+  categories,
   initialDraft,
   isEditing,
   onClose,
   onSubmit,
 }: EntryEditorModalProps) {
   const [draft, setDraft] = useState<MediaDraft>(initialDraft);
+  const [useCustomType, setUseCustomType] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleTypeChange = (nextType: MediaType) => {
-    const prevMeta = MEDIA_TYPE_META[draft.type];
-    const nextMeta = MEDIA_TYPE_META[nextType];
+  const handleTypeChange = (nextType: string) => {
+    if (nextType === '__custom__') {
+      setUseCustomType(true);
+      setDraft((prev) => ({ ...prev, customTypeName: prev.customTypeName || '' }));
+      return;
+    }
+    setUseCustomType(false);
+    const prevMeta = getCategoryMeta(categories, draft.type);
+    const nextMeta = getCategoryMeta(categories, nextType);
     setDraft((prev) => ({
       ...prev,
       type: nextType,
+      customTypeName: '',
       unitLabel: prev.unitLabel === prevMeta.defaultUnit ? nextMeta.defaultUnit : prev.unitLabel,
       format: prev.format === prevMeta.defaultFormat ? nextMeta.defaultFormat : prev.format,
+      accentColor: nextMeta.accentColor,
     }));
   };
 
@@ -40,6 +51,10 @@ export function EntryEditorModal({
     e.preventDefault();
     if (!draft.title.trim()) {
       setError('Please enter a title.');
+      return;
+    }
+    if (useCustomType && !draft.customTypeName?.trim()) {
+      setError('Please enter a name for your custom medium.');
       return;
     }
     setSubmitting(true);
@@ -91,7 +106,7 @@ export function EntryEditorModal({
                 required
                 value={draft.title}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                placeholder="e.g. Cowboy Bebop"
+                placeholder="e.g. Link Click, Nirvana in Fire"
                 className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
               />
             </div>
@@ -112,16 +127,27 @@ export function EntryEditorModal({
             <div>
               <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Medium</label>
               <select
-                value={draft.type}
-                onChange={(e) => handleTypeChange(e.target.value as MediaType)}
+                value={useCustomType ? '__custom__' : draft.type}
+                onChange={(e) => handleTypeChange(e.target.value)}
                 className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
               >
-                {(Object.keys(MEDIA_TYPE_META) as MediaType[]).map((t) => (
-                  <option key={t} value={t}>
-                    {MEDIA_TYPE_META[t].label}
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.label}
                   </option>
                 ))}
+                <option value="__custom__">+ Create new medium...</option>
               </select>
+              {useCustomType && (
+                <input
+                  type="text"
+                  required
+                  value={draft.customTypeName || ''}
+                  onChange={(e) => setDraft({ ...draft, customTypeName: e.target.value })}
+                  placeholder="e.g. C-Drama, Podcast, Webnovel"
+                  className="mt-2 w-full rounded-md border border-[#3DB4F2] bg-[#0B1622] px-3 py-1.5 text-xs text-[#EDF1F5] focus:outline-none"
+                />
+              )}
             </div>
 
             <div>
@@ -130,11 +156,24 @@ export function EntryEditorModal({
                 type="text"
                 value={draft.format}
                 onChange={(e) => setDraft({ ...draft, format: e.target.value })}
-                placeholder="TV Series, Novel, Action RPG"
+                placeholder="ONA, K-Drama, Webtoon, Novel"
                 className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
               />
             </div>
 
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Origin / Country</label>
+              <input
+                type="text"
+                value={draft.origin}
+                onChange={(e) => setDraft({ ...draft, origin: e.target.value })}
+                placeholder="e.g. China, South Korea, Japan"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <div>
               <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Release Status</label>
               <select
@@ -149,9 +188,7 @@ export function EntryEditorModal({
                 ))}
               </select>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <div>
               <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Release Year</label>
               <input
@@ -185,6 +222,34 @@ export function EntryEditorModal({
                 className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">
+                Creator / Studio / Network
+              </label>
+              <input
+                type="text"
+                value={draft.creator}
+                onChange={(e) => setDraft({ ...draft, creator: e.target.value })}
+                placeholder="e.g. Bilibili, tvN, A24"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">
+                Genres (comma-separated)
+              </label>
+              <input
+                type="text"
+                value={draft.genres}
+                onChange={(e) => setDraft({ ...draft, genres: e.target.value })}
+                placeholder="Fantasy, Romance, Mystery"
+                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+              />
+            </div>
 
             <div>
               <label className="block text-xs font-medium text-[#8BA0B2] mb-1">Score (1–100)</label>
@@ -202,41 +267,13 @@ export function EntryEditorModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-[#8BA0B2] mb-1">
-                Creator / Studio / Author / Director
-              </label>
-              <input
-                type="text"
-                value={draft.creator}
-                onChange={(e) => setDraft({ ...draft, creator: e.target.value })}
-                placeholder="e.g. Sunrise, A24, FromSoftware"
-                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">
-                Genres (comma-separated)
-              </label>
-              <input
-                type="text"
-                value={draft.genres}
-                onChange={(e) => setDraft({ ...draft, genres: e.target.value })}
-                placeholder="Sci-Fi, Drama, Mystery"
-                className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-medium text-[#8BA0B2] mb-1">
                 Tags (comma-separated)
               </label>
               <input
                 type="text"
                 value={draft.tags}
                 onChange={(e) => setDraft({ ...draft, tags: e.target.value })}
-                placeholder="Cyberpunk, Atmospheric, Indie"
+                placeholder="Xuanhuan, Time Travel, Slow Burn"
                 className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
               />
             </div>

@@ -1,19 +1,23 @@
 import { useMemo, useState } from 'react';
 import {
   Check,
+  Crosshair,
   Heart,
+  Layers,
   LayoutGrid,
   List as ListIcon,
   Plus,
   Search,
+  Settings2,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
 import {
+  getCategoryMeta,
   LIST_STATUS_LABELS,
-  MEDIA_TYPE_META,
   RELEASE_STATUS_LABELS,
   type ListStatus,
+  type MediaCategoryDef,
   type MediaEntry,
   type MediaType,
   type ReleaseStatus,
@@ -22,6 +26,8 @@ import {
 import { MediaCover } from './MediaCover.tsx';
 
 interface BrowseViewProps {
+  categories: MediaCategoryDef[];
+  focusedCategory: MediaCategoryDef | null;
   media: MediaEntry[];
   userList: Record<string, UserListItem>;
   searchRef: React.RefObject<HTMLInputElement | null>;
@@ -29,22 +35,16 @@ interface BrowseViewProps {
   onQuickListUpdate: (mediaId: string, status: ListStatus) => void;
   onOpenImport: () => void;
   onOpenCreate: () => void;
+  onOpenManageCategories: () => void;
+  onSetFocusedType: (typeId: string | null) => void;
 }
 
 type SortKey = 'trending' | 'score' | 'newest' | 'title';
 type ViewMode = 'grid' | 'table';
 
-const MEDIUM_TABS: Array<{ id: MediaType | 'all'; label: string }> = [
-  { id: 'all', label: 'All Media' },
-  { id: 'anime', label: 'Anime' },
-  { id: 'manga', label: 'Manga' },
-  { id: 'game', label: 'Games' },
-  { id: 'film', label: 'Films' },
-  { id: 'series', label: 'Series' },
-  { id: 'book', label: 'Books' },
-];
-
 export function BrowseView({
+  categories,
+  focusedCategory,
   media,
   userList,
   searchRef,
@@ -52,8 +52,11 @@ export function BrowseView({
   onQuickListUpdate,
   onOpenImport,
   onOpenCreate,
+  onOpenManageCategories,
+  onSetFocusedType,
 }: BrowseViewProps) {
   const [medium, setMedium] = useState<MediaType | 'all'>('all');
+  const [subFormat, setSubFormat] = useState<string>('all');
   const [query, setQuery] = useState('');
   const [genre, setGenre] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<ReleaseStatus | 'all'>('all');
@@ -62,35 +65,53 @@ export function BrowseView({
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [openQuickMenuId, setOpenQuickMenuId] = useState<string | null>(null);
 
+  const effectiveMedium: MediaType | 'all' = focusedCategory ? focusedCategory.id : medium;
+
+  const baseScopedMedia = useMemo(() => {
+    if (effectiveMedium === 'all') return media;
+    return media.filter((m) => m.type === effectiveMedium);
+  }, [media, effectiveMedium]);
+
+  // When focused on one medium, expose Format/Origin sub-tabs
+  const focusedSubFilters = useMemo(() => {
+    if (!focusedCategory) return [];
+    const counts = new Map<string, number>();
+    for (const item of baseScopedMedia) {
+      if (item.format) counts.set(item.format, (counts.get(item.format) ?? 0) + 1);
+      if (item.origin) counts.set(item.origin, (counts.get(item.origin) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8);
+  }, [focusedCategory, baseScopedMedia]);
+
   const availableGenres = useMemo(() => {
     const set = new Set<string>();
-    for (const item of media) {
-      if (medium === 'all' || item.type === medium) {
-        for (const g of item.genres) set.add(g);
-      }
+    for (const item of baseScopedMedia) {
+      for (const g of item.genres) set.add(g);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [media, medium]);
+  }, [baseScopedMedia]);
 
   const availableYears = useMemo(() => {
     const set = new Set<number>();
-    for (const item of media) {
-      if (item.year && (medium === 'all' || item.type === medium)) {
-        set.add(item.year);
-      }
+    for (const item of baseScopedMedia) {
+      if (item.year) set.add(item.year);
     }
     return Array.from(set).sort((a, b) => b - a);
-  }, [media, medium]);
+  }, [baseScopedMedia]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = media.filter((item) => {
-      if (medium !== 'all' && item.type !== medium) return false;
+    const list = baseScopedMedia.filter((item) => {
+      if (focusedCategory && subFormat !== 'all') {
+        if (item.format !== subFormat && item.origin !== subFormat) return false;
+      }
       if (genre !== 'all' && !item.genres.includes(genre)) return false;
       if (statusFilter !== 'all' && item.status !== statusFilter) return false;
       if (yearFilter !== 'all' && String(item.year ?? '') !== yearFilter) return false;
       if (q) {
-        const hay = `${item.title} ${item.nativeTitle || ''} ${item.creator} ${item.genres.join(' ')} ${item.tags.join(' ')}`.toLowerCase();
+        const hay = `${item.title} ${item.nativeTitle || ''} ${item.creator} ${item.origin || ''} ${item.genres.join(' ')} ${item.tags.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -102,104 +123,253 @@ export function BrowseView({
       if (sortBy === 'title') return a.title.localeCompare(b.title);
       return b.popularity - a.popularity || b.meanScore - a.meanScore;
     });
-  }, [media, medium, genre, statusFilter, yearFilter, query, sortBy]);
+  }, [baseScopedMedia, focusedCategory, subFormat, genre, statusFilter, yearFilter, query, sortBy]);
 
   const hasActiveFilters =
-    medium !== 'all' || genre !== 'all' || statusFilter !== 'all' || yearFilter !== 'all' || query.trim() !== '';
+    (!focusedCategory && medium !== 'all') ||
+    subFormat !== 'all' ||
+    genre !== 'all' ||
+    statusFilter !== 'all' ||
+    yearFilter !== 'all' ||
+    query.trim() !== '';
 
   const resetFilters = () => {
-    setMedium('all');
+    if (!focusedCategory) setMedium('all');
+    setSubFormat('all');
     setQuery('');
     setGenre('all');
     setStatusFilter('all');
     setYearFilter('all');
   };
 
-  const spotlight = filtered[0] ?? media[0];
-  const trackedCount = Object.keys(userList).length;
-  const customCount = media.filter((m) => m.isCustom).length;
+  const spotlight = filtered[0] ?? baseScopedMedia[0];
+  const scopedTrackedCount = useMemo(() => {
+    if (!focusedCategory) return Object.keys(userList).length;
+    const ids = new Set(baseScopedMedia.map((m) => m.id));
+    return Object.keys(userList).filter((id) => ids.has(id)).length;
+  }, [focusedCategory, baseScopedMedia, userList]);
+
+  const scopedMeanScore = useMemo(() => {
+    if (!baseScopedMedia.length) return 0;
+    return Math.round(
+      baseScopedMedia.reduce((acc, m) => acc + m.meanScore, 0) / baseScopedMedia.length
+    );
+  }, [baseScopedMedia]);
+
+  const selectedTabCategory =
+    !focusedCategory && medium !== 'all' ? getCategoryMeta(categories, medium) : null;
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6">
-      {/* Compact Catalog Summary Header */}
       <section className="mb-6 flex flex-col gap-4 border-b border-[#1E2B3A] pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#EDF1F5] sm:text-3xl text-balance">
-            Multipurpose Media Database
+            {focusedCategory
+              ? `Dedicated ${focusedCategory.label} Database`
+              : 'Universal Media Database'}
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-[#8BA0B2]">
-            Index anime, manga, games, films, series, and books in your own persistent catalog—or pull live records via API search and URL scraping.
+            {focusedCategory
+              ? `Focused ${focusedCategory.label.toLowerCase()} workspace—tracking ${focusedCategory.defaultUnit.toLowerCase()}, formats, and imports tailored exclusively for ${focusedCategory.plural.toLowerCase()}.`
+              : 'Track anime, donghua, dramas, manhwa, games, films, books, or any custom medium in your own database—with live API imports and URL scraping.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-6 text-xs text-[#8BA0B2]">
+        <div className="flex flex-wrap items-center gap-5 text-xs text-[#8BA0B2]">
           <div>
-            <span className="font-mono text-base font-semibold text-[#EDF1F5] tabular-nums">{media.length}</span>
-            <span className="ml-1.5">Catalog Entries</span>
+            <span className="font-mono text-base font-semibold text-[#EDF1F5] tabular-nums">
+              {baseScopedMedia.length}
+            </span>
+            <span className="ml-1.5">
+              {focusedCategory ? `${focusedCategory.plural} Indexed` : 'Catalog Entries'}
+            </span>
           </div>
           <span aria-hidden="true" className="text-[#27384B]">/</span>
           <div>
-            <span className="font-mono text-base font-semibold text-[#EDF1F5] tabular-nums">{trackedCount}</span>
+            <span className="font-mono text-base font-semibold text-[#EDF1F5] tabular-nums">
+              {scopedTrackedCount}
+            </span>
             <span className="ml-1.5">On Your List</span>
           </div>
           <span aria-hidden="true" className="text-[#27384B]">/</span>
           <div>
-            <span className="font-mono text-base font-semibold text-[#3DB4F2] tabular-nums">{customCount}</span>
-            <span className="ml-1.5">Added or Imported</span>
+            <span className="font-mono text-base font-semibold text-[var(--accent)] tabular-nums">
+              {scopedMeanScore}%
+            </span>
+            <span className="ml-1.5">Mean Score</span>
           </div>
           <button
             type="button"
             onClick={onOpenImport}
-            className="rounded-md border border-[#27384B] bg-[#151F2E] px-3 py-1.5 text-xs font-medium text-[#EDF1F5] hover:border-[#3DB4F2] hover:text-[#3DB4F2] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="rounded-md border border-[#27384B] bg-[#151F2E] px-3 py-1.5 text-xs font-medium text-[#EDF1F5] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Import via API / URL
+            {focusedCategory ? `Import ${focusedCategory.label}` : 'Import via API / URL'}
           </button>
         </div>
       </section>
 
-      {/* Medium Switcher */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div
-          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-1"
-          role="tablist"
-          aria-label="Filter by media type"
-        >
-          {MEDIUM_TABS.map((tab) => {
-            const active = medium === tab.id;
-            const count = tab.id === 'all' ? media.length : media.filter((m) => m.type === tab.id).length;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setMedium(tab.id);
-                  setGenre('all');
-                }}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-[#3DB4F2] text-[#08121C] font-semibold'
-                    : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+      {/* Switcher Row: All-Medium Tabs OR Dedicated Format/Origin Tabs when Focused */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        {focusedCategory ? (
+          <div
+            className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-1"
+            role="tablist"
+            aria-label={`Filter ${focusedCategory.plural} by format or origin`}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subFormat === 'all'}
+              onClick={() => setSubFormat('all')}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                subFormat === 'all'
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
+                  : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+              }`}
+            >
+              All {focusedCategory.plural}
+              <span
+                className={`ml-1.5 font-mono text-[11px] tabular-nums ${
+                  subFormat === 'all' ? 'opacity-80' : 'text-[#63788B]'
                 }`}
               >
-                {tab.label}
-                <span className={`ml-1.5 font-mono text-[11px] tabular-nums ${active ? 'text-[#08121C]/80' : 'text-[#63788B]'}`}>
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                {baseScopedMedia.length}
+              </span>
+            </button>
+            {focusedSubFilters.map(([label, count]) => {
+              const active = subFormat === label;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSubFormat(label)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
+                      : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+                  }`}
+                >
+                  {label}
+                  <span
+                    className={`ml-1.5 font-mono text-[11px] tabular-nums ${
+                      active ? 'opacity-80' : 'text-[#63788B]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-1"
+            role="tablist"
+            aria-label="Filter by media type"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={medium === 'all'}
+              onClick={() => {
+                setMedium('all');
+                setGenre('all');
+              }}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                medium === 'all'
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
+                  : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+              }`}
+            >
+              All Media
+              <span
+                className={`ml-1.5 font-mono text-[11px] tabular-nums ${
+                  medium === 'all' ? 'opacity-80' : 'text-[#63788B]'
+                }`}
+              >
+                {media.length}
+              </span>
+            </button>
 
-        <div className="flex items-center gap-2">
+            {categories.map((cat) => {
+              const active = medium === cat.id;
+              const count = media.filter((m) => m.type === cat.id).length;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setMedium(cat.id);
+                    setGenre('all');
+                  }}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
+                      : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+                  }`}
+                >
+                  {cat.plural}
+                  <span
+                    className={`ml-1.5 font-mono text-[11px] tabular-nums ${
+                      active ? 'opacity-80' : 'text-[#63788B]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {focusedCategory ? (
+            <button
+              type="button"
+              onClick={() => {
+                onSetFocusedType(null);
+                setSubFormat('all');
+                setMedium('all');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent)]/50 bg-[var(--accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span>All Media Mode</span>
+            </button>
+          ) : selectedTabCategory ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSubFormat('all');
+                onSetFocusedType(selectedTabCategory.id);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent)]/50 bg-[var(--accent)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+              <span>Go All-In: {selectedTabCategory.label}</span>
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={onOpenManageCategories}
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#1E2B3A] bg-[#151F2E] px-3 py-1.5 text-xs font-medium text-[#8BA0B2] hover:border-[var(--accent)] hover:text-[#EDF1F5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+            <span>Custom Mediums</span>
+          </button>
+
           <div className="inline-flex rounded-md border border-[#1E2B3A] bg-[#151F2E] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('grid')}
               aria-label="Cover grid view"
               className={`rounded p-1.5 transition-colors cursor-pointer ${
-                viewMode === 'grid' ? 'bg-[#223247] text-[#3DB4F2]' : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+                viewMode === 'grid' ? 'bg-[#223247] text-[var(--accent)]' : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
               }`}
             >
               <LayoutGrid className="h-4 w-4" />
@@ -209,7 +379,7 @@ export function BrowseView({
               onClick={() => setViewMode('table')}
               aria-label="Compact table view"
               className={`rounded p-1.5 transition-colors cursor-pointer ${
-                viewMode === 'table' ? 'bg-[#223247] text-[#3DB4F2]' : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
+                viewMode === 'table' ? 'bg-[#223247] text-[var(--accent)]' : 'text-[#8BA0B2] hover:text-[#EDF1F5]'
               }`}
             >
               <ListIcon className="h-4 w-4" />
@@ -218,7 +388,7 @@ export function BrowseView({
         </div>
       </div>
 
-      {/* AniList-style Filter Bar */}
+      {/* Filter Bar */}
       <div className="mb-6 grid grid-cols-1 gap-3 rounded-lg border border-[#1E2B3A] bg-[#151F2E] p-3.5 sm:grid-cols-2 lg:grid-cols-12">
         <div className="relative lg:col-span-4">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6E859B]" />
@@ -227,8 +397,12 @@ export function BrowseView({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search title, studio, author, genre, or tag (press /)"
-            className="w-full rounded-md border border-[#243447] bg-[#0B1622] py-2 pl-9 pr-8 text-sm text-[#EDF1F5] placeholder-[#647A90] focus:border-[#3DB4F2] focus:outline-none"
+            placeholder={
+              focusedCategory
+                ? `Search ${focusedCategory.plural.toLowerCase()}, studio, origin, or tag (press /)`
+                : 'Search title, origin, studio, genre, or tag (press /)'
+            }
+            className="w-full rounded-md border border-[#243447] bg-[#0B1622] py-2 pl-9 pr-8 text-sm text-[#EDF1F5] placeholder-[#647A90] focus:border-[var(--accent)] focus:outline-none"
           />
           {query && (
             <button
@@ -247,7 +421,7 @@ export function BrowseView({
             aria-label="Filter by genre"
             value={genre}
             onChange={(e) => setGenre(e.target.value)}
-            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="all">All Genres</option>
             {availableGenres.map((g) => (
@@ -263,7 +437,7 @@ export function BrowseView({
             aria-label="Filter by release year"
             value={yearFilter}
             onChange={(e) => setYearFilter(e.target.value)}
-            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="all">All Years</option>
             {availableYears.map((y) => (
@@ -279,7 +453,7 @@ export function BrowseView({
             aria-label="Filter by release status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as ReleaseStatus | 'all')}
-            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="all">Any Status</option>
             {Object.entries(RELEASE_STATUS_LABELS).map(([k, v]) => (
@@ -296,7 +470,7 @@ export function BrowseView({
             aria-label="Sort entries"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortKey)}
-            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+            className="w-full rounded-md border border-[#243447] bg-[#0B1622] px-3 py-2 text-sm text-[#EDF1F5] focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="trending">Popular</option>
             <option value="score">Highest Rated</option>
@@ -309,57 +483,60 @@ export function BrowseView({
       {/* Results Strip */}
       <div className="mb-4 flex items-center justify-between text-xs text-[#8BA0B2]">
         <span>
-          Showing <strong className="font-mono text-[#EDF1F5] tabular-nums">{filtered.length}</strong> entries
+          Showing <strong className="font-mono text-[#EDF1F5] tabular-nums">{filtered.length}</strong>{' '}
+          {focusedCategory ? focusedCategory.plural.toLowerCase() : 'entries'}
           {spotlight && !hasActiveFilters ? ` · Highlighting ${spotlight.title}` : ''}
         </span>
         {hasActiveFilters && (
           <button
             type="button"
             onClick={resetFilters}
-            className="font-medium text-[#3DB4F2] hover:underline cursor-pointer"
+            className="font-medium text-[var(--accent)] hover:underline cursor-pointer"
           >
             Reset all filters
           </button>
         )}
       </div>
 
-      {/* Empty State */}
       {filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-[#1E2B3A] bg-[#151F2E] px-6 py-16 text-center">
-          <p className="font-display text-lg font-semibold text-[#EDF1F5]">No matching entries in your database</p>
+          <p className="font-display text-lg font-semibold text-[#EDF1F5]">
+            No matching {focusedCategory ? focusedCategory.plural.toLowerCase() : 'entries'} in your database
+          </p>
           <p className="mt-1.5 max-w-md text-sm text-[#8BA0B2]">
             Adjust your filters or pull this title directly from external APIs, scrape its webpage, or create a custom entry.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="rounded-md border border-[#283B50] px-4 py-2 text-xs font-medium text-[#EDF1F5] hover:border-[#3DB4F2] cursor-pointer"
-            >
-              Clear Filters
-            </button>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="rounded-md border border-[#283B50] px-4 py-2 text-xs font-medium text-[#EDF1F5] hover:border-[var(--accent)] cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenImport}
-              className="rounded-md bg-[#3DB4F2] px-4 py-2 text-xs font-semibold text-[#08121C] hover:bg-[#5AC2F6] cursor-pointer"
+              className="rounded-md bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] hover:brightness-110 cursor-pointer"
             >
-              Search External APIs
+              {focusedCategory ? `Import ${focusedCategory.label}` : 'Search External APIs'}
             </button>
             <button
               type="button"
               onClick={onOpenCreate}
-              className="rounded-md border border-[#283B50] px-4 py-2 text-xs font-medium text-[#EDF1F5] hover:border-[#3DB4F2] cursor-pointer"
+              className="rounded-md border border-[#283B50] px-4 py-2 text-xs font-medium text-[#EDF1F5] hover:border-[var(--accent)] cursor-pointer"
             >
               Add Custom Entry
             </button>
           </div>
         </div>
       ) : viewMode === 'grid' ? (
-        /* Signature AniList Cover Grid */
         <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {filtered.map((entry) => {
             const listItem = userList[entry.id];
-            const meta = MEDIA_TYPE_META[entry.type];
+            const meta = getCategoryMeta(categories, entry.type);
             const quickOpen = openQuickMenuId === entry.id;
             return (
               <article key={entry.id} className="group relative flex flex-col">
@@ -367,30 +544,29 @@ export function BrowseView({
                   <button
                     type="button"
                     onClick={() => onSelectEntry(entry.id)}
-                    className="block h-full w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#3DB4F2]"
+                    className="block h-full w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
                   >
                     <MediaCover
                       entry={entry}
+                      categories={categories}
                       className="transition-transform duration-200 ease-out group-hover:scale-[1.03]"
                     />
-                    {/* Subtle bottom contrast scrim only on hover/for score */}
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#08101A]/90 via-[#08101A]/35 to-transparent" />
                   </button>
 
-                  {/* Top-left subtle list indicator if tracked */}
                   {listItem && (
                     <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded bg-[#08101A]/85 px-2 py-0.5 text-[11px] font-medium text-[#EDF1F5] backdrop-blur-sm">
                       {listItem.favorite && <Heart className="h-3 w-3 fill-[#E85D75] text-[#E85D75]" />}
-                      <span>{LIST_STATUS_LABELS[listItem.status]}</span>
+                      <span>
+                        {listItem.status === 'CURRENT' ? meta.currentVerb : LIST_STATUS_LABELS[listItem.status]}
+                      </span>
                     </div>
                   )}
 
-                  {/* Bottom-left score */}
                   <div className="pointer-events-none absolute bottom-2 left-2.5 font-mono text-xs font-semibold text-[#EDF1F5] tabular-nums">
                     {entry.meanScore}%
                   </div>
 
-                  {/* Quick-Add Status Button */}
                   <div className="absolute bottom-2 right-2">
                     <button
                       type="button"
@@ -401,8 +577,8 @@ export function BrowseView({
                       }}
                       className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer ${
                         listItem
-                          ? 'bg-[#3DB4F2] text-[#08121C]'
-                          : 'bg-[#08101A]/85 text-[#EDF1F5] opacity-90 hover:bg-[#3DB4F2] hover:text-[#08121C]'
+                          ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                          : 'bg-[#08101A]/85 text-[#EDF1F5] opacity-90 hover:bg-[var(--accent)] hover:text-[var(--accent-ink)]'
                       }`}
                     >
                       {listItem ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
@@ -423,7 +599,7 @@ export function BrowseView({
                               setOpenQuickMenuId(null);
                             }}
                             className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-xs hover:bg-[#1E2B3A] cursor-pointer ${
-                              listItem?.status === st ? 'text-[#3DB4F2] font-semibold' : 'text-[#EDF1F5]'
+                              listItem?.status === st ? 'text-[var(--accent)] font-semibold' : 'text-[#EDF1F5]'
                             }`}
                           >
                             <span>{st === 'CURRENT' ? meta.currentVerb : LIST_STATUS_LABELS[st]}</span>
@@ -435,17 +611,22 @@ export function BrowseView({
                   </div>
                 </div>
 
-                {/* Clean Unboxed Title + Typographic Metadata */}
                 <button
                   type="button"
                   onClick={() => onSelectEntry(entry.id)}
                   className="mt-2.5 text-left cursor-pointer"
                 >
-                  <h2 className="text-sm font-semibold leading-snug text-[#EDF1F5] group-hover:text-[#3DB4F2] transition-colors line-clamp-2">
+                  <h2 className="text-sm font-semibold leading-snug text-[#EDF1F5] group-hover:text-[var(--accent)] transition-colors line-clamp-2">
                     {entry.title}
                   </h2>
                   <p className="mt-1 text-xs text-[#8BA0B2] truncate">
-                    <span>{meta.label}</span>
+                    <span>{focusedCategory ? entry.format : meta.label}</span>
+                    {focusedCategory && entry.origin ? (
+                      <>
+                        <span aria-hidden="true"> · </span>
+                        <span>{entry.origin}</span>
+                      </>
+                    ) : null}
                     <span aria-hidden="true"> · </span>
                     <span className="font-mono tabular-nums">{entry.year ?? 'TBA'}</span>
                     {entry.unitsTotal ? (
@@ -463,15 +644,14 @@ export function BrowseView({
           })}
         </div>
       ) : (
-        /* Compact High-Density Table View */
         <div className="overflow-x-auto rounded-lg border border-[#1E2B3A] bg-[#151F2E]">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[#1E2B3A] text-xs font-medium text-[#8BA0B2]">
                 <th className="px-4 py-3">Title</th>
-                <th className="px-4 py-3">Medium</th>
+                <th className="px-4 py-3">{focusedCategory ? 'Format' : 'Medium'}</th>
+                <th className="px-4 py-3">Origin</th>
                 <th className="px-4 py-3">Creator / Studio</th>
-                <th className="px-4 py-3">Genres</th>
                 <th className="px-4 py-3 text-right">Year</th>
                 <th className="px-4 py-3 text-right">Score</th>
                 <th className="px-4 py-3 text-right">My Status</th>
@@ -480,7 +660,7 @@ export function BrowseView({
             <tbody className="divide-y divide-[#1C2836]">
               {filtered.map((entry) => {
                 const listItem = userList[entry.id];
-                const meta = MEDIA_TYPE_META[entry.type];
+                const meta = getCategoryMeta(categories, entry.type);
                 return (
                   <tr
                     key={entry.id}
@@ -490,7 +670,7 @@ export function BrowseView({
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-3">
                         <div className="h-11 w-8 shrink-0 overflow-hidden rounded border border-[#243447]">
-                          <MediaCover entry={entry} />
+                          <MediaCover entry={entry} categories={categories} />
                         </div>
                         <div className="min-w-0">
                           <p className="font-medium text-[#EDF1F5] truncate">{entry.title}</p>
@@ -498,21 +678,18 @@ export function BrowseView({
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-2.5 text-xs text-[#B7C6D4] whitespace-nowrap">{meta.label}</td>
-                    <td className="px-4 py-2.5 text-xs text-[#8BA0B2] max-w-[180px] truncate">{entry.creator}</td>
-                    <td className="px-4 py-2.5 text-xs text-[#8BA0B2] max-w-[200px] truncate">
-                      {entry.genres.slice(0, 3).join(' · ')}
+                    <td className="px-4 py-2.5 text-xs text-[#B7C6D4] whitespace-nowrap">
+                      {focusedCategory ? entry.format : meta.label}
                     </td>
+                    <td className="px-4 py-2.5 text-xs text-[#8BA0B2] whitespace-nowrap">{entry.origin || '—'}</td>
+                    <td className="px-4 py-2.5 text-xs text-[#8BA0B2] max-w-[180px] truncate">{entry.creator}</td>
                     <td className="px-4 py-2.5 text-right font-mono text-xs text-[#8BA0B2] tabular-nums">
                       {entry.year ?? '—'}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-xs font-semibold text-[#3DB4F2] tabular-nums">
+                    <td className="px-4 py-2.5 text-right font-mono text-xs font-semibold text-[var(--accent)] tabular-nums">
                       {entry.meanScore}%
                     </td>
-                    <td
-                      className="px-4 py-2.5 text-right"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                       <select
                         aria-label={`Set list status for ${entry.title}`}
                         value={listItem?.status ?? ''}
@@ -521,7 +698,7 @@ export function BrowseView({
                             onQuickListUpdate(entry.id, e.target.value as ListStatus);
                           }
                         }}
-                        className="rounded border border-[#243447] bg-[#0B1622] px-2 py-1 text-xs text-[#EDF1F5] focus:border-[#3DB4F2] focus:outline-none"
+                        className="rounded border border-[#243447] bg-[#0B1622] px-2 py-1 text-xs text-[#EDF1F5] focus:border-[var(--accent)] focus:outline-none"
                       >
                         <option value="">+ Add</option>
                         {(Object.keys(LIST_STATUS_LABELS) as ListStatus[]).map((st) => (

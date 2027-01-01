@@ -1,0 +1,851 @@
+{
+  "categories": [
+    {
+      "id": "anime",
+      "label": "Anime",
+      "plural": "Anime",
+      "currentVerb": "Watching",
+      "defaultUnit": "Episodes",
+      "defaultFormat": "TV Series",
+      "accentColor": "#3DB4F2"
+    },
+    {
+      "id": "donghua",
+      "label": "Donghua",
+      "plural": "Donghua",
+      "currentVerb": "Watching",
+      "defaultUnit": "Episodes",
+      "defaultFormat": "ONA",
+      "accentColor": "#38BDF8"
+    },
+    {
+      "id": "drama",
+      "label": "Drama",
+      "plural": "Dramas",
+      "currentVerb": "Watching",
+      "defaultUnit": "Episodes",
+      "defaultFormat": "Drama Series",
+      "accentColor": "#F472B6"
+    },
+    {
+      "id": "manga",
+      "label": "Manga",
+      "plural": "Manga",
+      "currentVerb": "Reading",
+      "defaultUnit": "Chapters",
+      "defaultFormat": "Manga",
+      "accentColor": "#E85D75"
+    },
+    {
+      "id": "manhwa",
+      "label": "Manhwa",
+      "plural": "Manhwa",
+      "currentVerb": "Reading",
+      "defaultUnit": "Chapters",
+      "defaultFormat": "Webtoon",
+      "accentColor": "#A78BFA"
+    },
+    {
+      "id": "game",
+      "label": "Game",
+      "plural": "Games",
+      "currentVerb": "Playing",
+      "defaultUnit": "Hours",
+      "defaultFormat": "Action RPG",
+      "accentColor": "#9281F7"
+    },
+    {
+      "id": "film",
+      "label": "Film",
+      "plural": "Films",
+      "currentVerb": "Watching",
+      "defaultUnit": "Minutes",
+      "defaultFormat": "Feature Film",
+      "accentColor": "#F79A63"
+    },
+    {
+      "id": "series",
+      "label": "Series",
+      "plural": "Series",
+      "currentVerb": "Watching",
+      "defaultUnit": "Episodes",
+      "defaultFormat": "Drama Series",
+      "accentColor": "#4CCA51"
+    },
+    {
+      "id": "book",
+      "label": "Book",
+      "plural": "Books",
+      "currentVerb": "Reading",
+      "defaultUnit": "Pages",
+      "defaultFormat": "Novel",
+      "accentColor": "#E1B555"
+    }
+  ],
+  "media": [
+    {
+      "id": "skyline-courier-09",
+      "title": "Skyline Courier 09",
+      "nativeTitle": "スカイライン・クーリエ09",
+      "type": "anime",
+      "format": "TV Series",
+      "status": "FINISHED",
+      "year": 2025,
+      "unitsTotal": 24,
+      "unitLabel": "Episodes",
+      "creator": "Studio Kaze",
+      "genres": [
+        "Sci-Fi",
+        "Drama",
+        "Mystery"
+      ],
+      "tags": [
+        "Cyberpunk",
+        "Courier",
+        "Atmospheric",
+        "Soundtrack"
+      ],
+      "description": "High above a submerged metropolis linked by sky-rail viaducts, seventeen-year-old courier Rei delivers encrypted memory canisters between floating wards—until an unindexed package reveals the true reason the lower city went dark.",
+      "coverImage": "/src/assets/images/cover_anime_skyline_1798759697513.jpg",
+      "accentColor": "#3DB4F2",
+      "meanScore": 89,
+      "popularity": 94200,
+      "sourceLabel": "OmniList Original Seed",
+      "cast": [
+        {
+          "name": "Rei Takahashi",
+          "role": "Lead Courier",
+          "note": "Division 09"
+        },
+        {
+          "name": "Kaito Vance",
+          "role": "Signal Archivist",
+          "note": "Ward 4 Tower"
+        },
+        {
+          "name": "Sora Mizuki",
+          "role": "Rail Dispatcher",
+          "note": "Central Viaduct"
+        }
+      ],
+      "relatedIds": [
+        "eclipse-of-ash",
+        "citadel-below"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "glass-orchestra",
+      "title": "The Glass Orchestra",
+      "nativeTitle": "硝子のオーケストラ",
+      "type": "anime",
+      "format": "Feature Film",
+      "status": "FINISHED",
+      "year": 2024,
+      "unitsTotal": 1,
+      "unitLabel": "Episodes",
+      "creator": "CoMix Wave Atelier",
+      "genres": [
+        "Music",
+        "Drama",
+        "Slice of Life"
+      ],
+      "tags": [
+        "Acoustic",
+        "Coming of Age",
+        "Winter",
+        "Ensemble"
+      ],
+      "description": "In a quiet coastal town famed for hand-blown glass instruments, four estranged conservatory graduates reunite for one final winter recital inside an abandoned lighthouse.",
+      "coverImage": "",
+      "accentColor": "#68D6D8",
+      "meanScore": 85,
+      "popularity": 61800,
+      "sourceLabel": "OmniList Original Seed",
+      "cast": [
+        {
+          "name": "Hana Serizawa",
+          "role": "Glass Harpist"
+        },
+        {
+          "name": "Renji Morita",
+          "role": "Conductor"
+        }
+      ],
+      "relatedIds": [
+        "coastal-observatory"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "orbital-garden-protocol",
+      "title": "Orbital Garden Protocol",
+      "nativeTitle": "軌道庭園プロトコル",
+      "type": "anime",
+      "format": "TV Series",
+      "status": "RELEASING",
+      "year": 2026,
+      "unitsTotal": 12,
+      "unitLabel": "Episodes",
+      "creator": "A-10 Pictures",
+      "genres": [
+        "Sci-Fi",
+        "Adventure",
+        "Slice of Life"
+      ],
+      "tags": [
+        "Botany",
+        "Space Station",
+        "Solarpunk"
+      ],
+      "description": "Aboard Lagrange Station 4, a botanist crew preserves extinct Earth flora inside rotating glass biospheres while negotiating cargo tariffs with orbital miners.",
+      "coverImage": "",
+      "accentColor": "#4CCA51",
+      "meanScore": 82,
+      "popularity": 48900,
+      "sourceLabel": "OmniList Original Seed",
+      "cast": [
+        {
+          "name": "Dr. Mei Oshiro",
+          "role": "Chief Botanist"
+        }
+      ],
+      "relatedIds": [
+        "infinite-astrolabe"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "eclipse-of-ash",
+      "title": "Eclipse of Ash",
+      "nativeTitle": "灰の蝕",
+      "type": "manga",
+      "format": "Manga",
+      "status": "RELEASING",
+      "year": 2022,
+      "unitsTotal": 118,
+      "unitLabel": "Chapters",
+      "creator": "Kenjiro Sakamoto",
+      "genres": [
+        "Action",
+        "Drama",
+        "Historical"
+      ],
+      "tags": [
+        "Seinen",
+        "Swordplay",
+        "Monochrome",
+        "Folklore"
+      ],
+      "description": "During an era of perpetual solar eclipses, an unnamed swordsmith travels province to province reclaiming cursed blades forged from fallen meteoric iron.",
+      "coverImage": "/src/assets/images/cover_manga_ink_1798759698114.jpg",
+      "accentColor": "#E85D75",
+      "meanScore": 91,
+      "popularity": 88400,
+      "sourceLabel": "OmniList Original Seed",
+      "cast": [
+        {
+          "name": "Kuro",
+          "role": "Wandering Smith"
+        },
+        {
+          "name": "Lady Ayame",
+          "role": "Shrine Keeper"
+        }
+      ],
+      "relatedIds": [
+        "skyline-courier-09",
+        "hollow-ink"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "hollow-ink",
+      "title": "Hollow Ink & Iron",
+      "nativeTitle": "虚ろな墨と鉄",
+      "type": "manga",
+      "format": "Manga",
+      "status": "FINISHED",
+      "year": 2020,
+      "unitsTotal": 84,
+      "unitLabel": "Chapters",
+      "creator": "Natsuki Hasegawa",
+      "genres": [
+        "Mystery",
+        "Supernatural",
+        "Thriller"
+      ],
+      "tags": [
+        "Detective",
+        "Printmaking",
+        "1920s Tokyo"
+      ],
+      "description": "A woodblock print restorer in Taisho-era Tokyo discovers that forged ink signatures left on antique manuscripts predict real-world disappearances.",
+      "coverImage": "",
+      "accentColor": "#F79A63",
+      "meanScore": 86,
+      "popularity": 52300,
+      "sourceLabel": "OmniList Original Seed",
+      "relatedIds": [
+        "eclipse-of-ash",
+        "midnight-tram-207"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "red-lantern-courier",
+      "title": "Paper Lantern District",
+      "nativeTitle": "提灯横丁の記録",
+      "type": "manga",
+      "format": "One-Shot Collection",
+      "status": "FINISHED",
+      "year": 2023,
+      "unitsTotal": 32,
+      "unitLabel": "Chapters",
+      "creator": "Yumi Tamura",
+      "genres": [
+        "Slice of Life",
+        "Drama"
+      ],
+      "tags": [
+        "Anthology",
+        "Night Market",
+        "Culinary"
+      ],
+      "description": "Quiet interconnected vignettes following late-night stall owners, jazz record collectors, and midnight commuters along an alley slated for redevelopment.",
+      "coverImage": "",
+      "accentColor": "#E1B555",
+      "meanScore": 84,
+      "popularity": 37400,
+      "sourceLabel": "OmniList Original Seed",
+      "relatedIds": [
+        "midnight-tram-207"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "citadel-below",
+      "title": "Citadel Below the Trench",
+      "type": "game",
+      "format": "Action RPG",
+      "status": "FINISHED",
+      "year": 2025,
+      "unitsTotal": 45,
+      "unitLabel": "Hours",
+      "creator": "Vespera Interactive",
+      "genres": [
+        "Sci-Fi",
+        "RPG",
+        "Exploration"
+      ],
+      "tags": [
+        "Souls-inspired",
+        "Underwater",
+        "Boss Rush",
+        "Lore Rich"
+      ],
+      "description": "Descend three kilometers beneath a frozen exoplanet crust into a bioluminescent precursor citadel. Master modular kinetic rigs, decode carved monoliths, and survive shifting abyssal tides.",
+      "coverImage": "/src/assets/images/cover_game_citadel_1798759698523.jpg",
+      "accentColor": "#3DB4F2",
+      "meanScore": 92,
+      "popularity": 112000,
+      "sourceLabel": "OmniList Original Seed",
+      "cast": [
+        {
+          "name": "Vanguard Unit 7",
+          "role": "Protagonist"
+        },
+        {
+          "name": "Archon Lys",
+          "role": "Citadel Voice"
+        }
+      ],
+      "relatedIds": [
+        "skyline-courier-09",
+        "signal-lost-2099"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "signal-lost-2099",
+      "title": "Chronicle of Static",
+      "type": "game",
+      "format": "Narrative Puzzle",
+      "status": "FINISHED",
+      "year": 2024,
+      "unitsTotal": 14,
+      "unitLabel": "Hours",
+      "creator": "Northbound Studio",
+      "genres": [
+        "Mystery",
+        "Sci-Fi",
+        "Indie"
+      ],
+      "tags": [
+        "Radio",
+        "Deduction",
+        "Minimalist UI",
+        "Branching"
+      ],
+      "description": "Tune shortwave frequencies from an isolated weather relay station to piece together what happened to three missing research vessels across an archipelago.",
+      "coverImage": "",
+      "accentColor": "#9281F7",
+      "meanScore": 88,
+      "popularity": 64200,
+      "sourceLabel": "OmniList Original Seed",
+      "relatedIds": [
+        "coastal-observatory",
+        "citadel-below"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "ember-tactics",
+      "title": "Ember & Bastion",
+      "type": "game",
+      "format": "Tactical Strategy",
+      "status": "UPCOMING",
+      "year": 2027,
+      "unitsTotal": 60,
+      "unitLabel": "Hours",
+      "creator": "Ironwood Guild",
+      "genres": [
+        "Strategy",
+        "Fantasy",
+        "RPG"
+      ],
+      "tags": [
+        "Turn-Based",
+        "Grid Combat",
+        "Co-op"
+      ],
+      "description": "Command an expeditionary caravan across volcanic highlands where terrain shifts dynamically between turns and every supply wagon doubles as a mobile forge.",
+      "coverImage": "",
+      "accentColor": "#F79A63",
+      "meanScore": 80,
+      "popularity": 29500,
+      "sourceLabel": "OmniList Original Seed",
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "midnight-tram-207",
+      "title": "Last Tram 207",
+      "nativeTitle": "마지막 전차 207",
+      "type": "film",
+      "format": "Feature Film",
+      "status": "FINISHED",
+      "year": 2024,
+      "unitsTotal": 128,
+      "unitLabel": "Minutes",
+      "creator": "Dir. Park Jin-woo",
+      "genres": [
+        "Neo-Noir",
+        "Drama",
+        "Thriller"
+      ],
+      "tags": [
+        "35mm Film",
+        "Rain",
+        "Seoul",
+        "Single Night"
+      ],
+      "description": "Over one monsoon night in downtown Seoul, a retiring streetcar conductor and a photojournalist cross paths while tracking a lost roll of 35mm film before sunrise.",
+      "coverImage": "/src/assets/images/cover_film_noir_1798759699046.jpg",
+      "accentColor": "#F79A63",
+      "meanScore": 90,
+      "popularity": 79400,
+      "sourceLabel": "OmniList Original Seed",
+      "cast": [
+        {
+          "name": "Min-ho Kang",
+          "role": "Conductor Yoon"
+        },
+        {
+          "name": "Ji-yeon Seo",
+          "role": "Photojournalist"
+        }
+      ],
+      "relatedIds": [
+        "hollow-ink",
+        "red-lantern-courier"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "amber-horizon-cut",
+      "title": "Salt & Meridian",
+      "type": "film",
+      "format": "Feature Film",
+      "status": "FINISHED",
+      "year": 2023,
+      "unitsTotal": 114,
+      "unitLabel": "Minutes",
+      "creator": "Dir. Claire Moreau",
+      "genres": [
+        "Drama",
+        "Documentary Style"
+      ],
+      "tags": [
+        "Cinema",
+        "Maritime",
+        "Slow Cinema"
+      ],
+      "description": "Two marine cartographers spend an autumn aboard a decommissioned survey cutter mapping shifting sandbars along the North Sea.",
+      "coverImage": "",
+      "accentColor": "#68D6D8",
+      "meanScore": 83,
+      "popularity": 41000,
+      "sourceLabel": "OmniList Original Seed",
+      "relatedIds": [
+        "coastal-observatory"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "clockwork-projection",
+      "title": "Silver Nitrate Waltz",
+      "type": "film",
+      "format": "Feature Film",
+      "status": "FINISHED",
+      "year": 2021,
+      "unitsTotal": 106,
+      "unitLabel": "Minutes",
+      "creator": "Dir. Matteo Conti",
+      "genres": [
+        "Mystery",
+        "Romance",
+        "Historical"
+      ],
+      "tags": [
+        "Film Preservation",
+        "Archive",
+        "Milan"
+      ],
+      "description": "Inside a crumbling Milanese repertory cinema, an archivist uncovers an uncredited silent reel stitched inside a 1950s newsreel.",
+      "coverImage": "",
+      "accentColor": "#E1B555",
+      "meanScore": 84,
+      "popularity": 36800,
+      "sourceLabel": "OmniList Original Seed",
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "coastal-observatory",
+      "title": "The Cliff Observatory",
+      "type": "series",
+      "format": "Limited Series",
+      "status": "FINISHED",
+      "year": 2025,
+      "unitsTotal": 10,
+      "unitLabel": "Episodes",
+      "creator": "Nordic Film Collective",
+      "genres": [
+        "Mystery",
+        "Drama",
+        "Sci-Fi"
+      ],
+      "tags": [
+        "Brutalist",
+        "Coastal",
+        "Slow Burn",
+        "Ensemble"
+      ],
+      "description": "When ocean buoys off the Faroe Islands begin transmitting identical harmonic pulses, a skeptical acoustic engineer and a retired meteorologist isolate themselves in a brutalist cliffside station to trace the source.",
+      "coverImage": "/src/assets/images/cover_series_observatory_1798759699050.jpg",
+      "accentColor": "#5B8DEF",
+      "meanScore": 88,
+      "popularity": 84500,
+      "sourceLabel": "OmniList Original Seed",
+      "cast": [
+        {
+          "name": "Astrid Lindqvist",
+          "role": "Dr. Freja Holm"
+        },
+        {
+          "name": "Henrik Solberg",
+          "role": "Station Keeper"
+        }
+      ],
+      "relatedIds": [
+        "signal-lost-2099",
+        "amber-horizon-cut"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "night-shift-archives",
+      "title": "Sublevel Four",
+      "type": "series",
+      "format": "Drama Series",
+      "status": "RELEASING",
+      "year": 2026,
+      "unitsTotal": 16,
+      "unitLabel": "Episodes",
+      "creator": "Meridian Television",
+      "genres": [
+        "Thriller",
+        "Sci-Fi",
+        "Mystery"
+      ],
+      "tags": [
+        "Workplace",
+        "Retro-Tech",
+        "Conspiracy"
+      ],
+      "description": "Night-shift tape librarians maintaining a subterranean municipal data vault realize several reels from 1987 are still actively recording.",
+      "coverImage": "",
+      "accentColor": "#4CCA51",
+      "meanScore": 85,
+      "popularity": 56200,
+      "sourceLabel": "OmniList Original Seed",
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "velvet-kiln",
+      "title": "The Velvet Kiln",
+      "type": "series",
+      "format": "Drama Series",
+      "status": "FINISHED",
+      "year": 2022,
+      "unitsTotal": 8,
+      "unitLabel": "Episodes",
+      "creator": "Kyoto Broadcast Works",
+      "genres": [
+        "Drama",
+        "Slice of Life"
+      ],
+      "tags": [
+        "Ceramics",
+        "Family",
+        "Craftsmanship"
+      ],
+      "description": "Three siblings inherit a centuries-old stoneware kiln outside Mashiko and clash over whether to preserve traditional wood-firing or pivot to architectural design.",
+      "coverImage": "",
+      "accentColor": "#E85D75",
+      "meanScore": 86,
+      "popularity": 43900,
+      "sourceLabel": "OmniList Original Seed",
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "infinite-astrolabe",
+      "title": "The Astrolabe Catalog",
+      "type": "book",
+      "format": "Literary Fantasy",
+      "status": "FINISHED",
+      "year": 2024,
+      "unitsTotal": 416,
+      "unitLabel": "Pages",
+      "creator": "Elena Vance-Richter",
+      "genres": [
+        "Fantasy",
+        "Mystery",
+        "Literary"
+      ],
+      "tags": [
+        "Library",
+        "Worldbuilding",
+        "Speculative",
+        "Hardcover"
+      ],
+      "description": "Inside a subterranean archive whose staircases rearrange according to planetary alignments, an apprentice cataloguer must index a single unmarked folio before the vernal equinox seals the upper vaults.",
+      "coverImage": "/src/assets/images/cover_book_archive_1798759698274.jpg",
+      "accentColor": "#E1B555",
+      "meanScore": 90,
+      "popularity": 71900,
+      "sourceLabel": "OmniList Original Seed",
+      "cast": [
+        {
+          "name": "Julian Mercer",
+          "role": "Apprentice Indexer"
+        },
+        {
+          "name": "Archivist Vesper",
+          "role": "Keeper of Astrolabes"
+        }
+      ],
+      "relatedIds": [
+        "orbital-garden-protocol",
+        "cartography-of-silence"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "cartography-of-silence",
+      "title": "A Cartography of Silence",
+      "type": "book",
+      "format": "Speculative Novel",
+      "status": "FINISHED",
+      "year": 2023,
+      "unitsTotal": 332,
+      "unitLabel": "Pages",
+      "creator": "Tomasz Kowalski",
+      "genres": [
+        "Sci-Fi",
+        "Literary",
+        "Philosophy"
+      ],
+      "tags": [
+        "Translation",
+        "Deep Space",
+        "Epistolary"
+      ],
+      "description": "Collected letters from a linguist stationed on a tidally locked moon trying to translate geometric lichen patterns into human syntax.",
+      "coverImage": "",
+      "accentColor": "#3DB4F2",
+      "meanScore": 87,
+      "popularity": 48100,
+      "sourceLabel": "OmniList Original Seed",
+      "relatedIds": [
+        "infinite-astrolabe"
+      ],
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    },
+    {
+      "id": "brass-and-monsoon",
+      "title": "Brass & Monsoon",
+      "type": "book",
+      "format": "Historical Fiction",
+      "status": "FINISHED",
+      "year": 2021,
+      "unitsTotal": 384,
+      "unitLabel": "Pages",
+      "creator": "Ananya Deshmukh",
+      "genres": [
+        "Historical",
+        "Drama",
+        "Adventure"
+      ],
+      "tags": [
+        "Railways",
+        "Clockwork",
+        "19th Century"
+      ],
+      "description": "A watchmaker and a railway surveyor race against the oncoming monsoon season to synchronize signal towers across a coastal mountain pass.",
+      "coverImage": "",
+      "accentColor": "#F79A63",
+      "meanScore": 85,
+      "popularity": 39200,
+      "sourceLabel": "OmniList Original Seed",
+      "createdAt": "2026-12-30T18:00:00.000Z",
+      "updatedAt": "2026-12-30T18:00:00.000Z"
+    }
+  ],
+  "list": {
+    "skyline-courier-09": {
+      "mediaId": "skyline-courier-09",
+      "status": "COMPLETED",
+      "score": 92,
+      "progress": 24,
+      "rewatches": 1,
+      "favorite": true,
+      "notes": "Incredible elevated rail direction and atmospheric synth score throughout episodes 14-24.",
+      "updatedAt": "2026-12-28T21:10:00.000Z"
+    },
+    "eclipse-of-ash": {
+      "mediaId": "eclipse-of-ash",
+      "status": "CURRENT",
+      "score": 94,
+      "progress": 89,
+      "rewatches": 0,
+      "favorite": true,
+      "notes": "Best monochrome brushwork in modern seinen.",
+      "updatedAt": "2026-12-29T16:40:00.000Z"
+    },
+    "citadel-below": {
+      "mediaId": "citadel-below",
+      "status": "CURRENT",
+      "score": 90,
+      "progress": 28,
+      "rewatches": 0,
+      "favorite": false,
+      "notes": "Reached the Sunken Spire third boss; environmental storytelling is top tier.",
+      "updatedAt": "2026-12-30T11:20:00.000Z"
+    },
+    "midnight-tram-207": {
+      "mediaId": "midnight-tram-207",
+      "status": "COMPLETED",
+      "score": 89,
+      "progress": 128,
+      "rewatches": 0,
+      "favorite": true,
+      "notes": "Gorgeous wet-asphalt lighting and tight single-night pacing.",
+      "updatedAt": "2026-12-26T22:05:00.000Z"
+    },
+    "coastal-observatory": {
+      "mediaId": "coastal-observatory",
+      "status": "PLANNING",
+      "score": 0,
+      "progress": 0,
+      "rewatches": 0,
+      "favorite": false,
+      "notes": "Queued for weekend binge.",
+      "updatedAt": "2026-12-27T09:15:00.000Z"
+    },
+    "infinite-astrolabe": {
+      "mediaId": "infinite-astrolabe",
+      "status": "CURRENT",
+      "score": 88,
+      "progress": 215,
+      "rewatches": 0,
+      "favorite": false,
+      "notes": "Halfway through Part III — love the architectural puzzles.",
+      "updatedAt": "2026-12-30T08:00:00.000Z"
+    }
+  },
+  "activity": [
+    {
+      "id": "act-1",
+      "kind": "progress",
+      "mediaId": "citadel-below",
+      "mediaTitle": "Citadel Below the Trench",
+      "mediaType": "game",
+      "summary": "Logged 28 / 45 Hours in Playing",
+      "createdAt": "2026-12-30T11:20:00.000Z"
+    },
+    {
+      "id": "act-2",
+      "kind": "progress",
+      "mediaId": "infinite-astrolabe",
+      "mediaTitle": "The Astrolabe Catalog",
+      "mediaType": "book",
+      "summary": "Read to page 215 / 416",
+      "createdAt": "2026-12-30T08:00:00.000Z"
+    },
+    {
+      "id": "act-3",
+      "kind": "favorite",
+      "mediaId": "eclipse-of-ash",
+      "mediaTitle": "Eclipse of Ash",
+      "mediaType": "manga",
+      "summary": "Marked as Favorite and rated 94/100",
+      "createdAt": "2026-12-29T16:40:00.000Z"
+    },
+    {
+      "id": "act-4",
+      "kind": "list_update",
+      "mediaId": "skyline-courier-09",
+      "mediaTitle": "Skyline Courier 09",
+      "mediaType": "anime",
+      "summary": "Completed all 24 Episodes · Scored 92/100",
+      "createdAt": "2026-12-28T21:10:00.000Z"
+    }
+  ]
+}
